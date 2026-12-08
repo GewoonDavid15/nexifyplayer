@@ -258,7 +258,14 @@
                         <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBar.Thin}" />
                     </ScrollViewer.Resources>
                     <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource RecentTemplate}" Focusable="False"
-                                  AutomationProperties.AutomationId="Home.RecentList" />
+                                  AutomationProperties.AutomationId="Home.RecentList">
+                        <ItemsControl.ItemContainerStyle>
+                            <!-- screen readers announce the file name instead of the record's ToString() -->
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Path, Converter={StaticResource FileName}}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                    </ItemsControl>
                 </ScrollViewer>
 
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,16"

@@ -164,7 +164,7 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
         session.Select("Nav.Home");
         Thread.Sleep(500);
         session.Shot(dir, "16-dark-home-recent");
-        var recentRows = WaitUntil(() => session.Window.FindAllDescendants(cf => cf.ByAutomationId("Home.RecentItem")).Length == 4, TimeSpan.FromSeconds(5));
+        var recentRows = WaitUntil(() => session.Find("Home.RecentList").FindAllChildren().Length == 4, TimeSpan.FromSeconds(5));
         if (!recentRows)
         {
             var list = session.Window.FindFirstDescendant(cf => cf.ByAutomationId("Home.RecentList"));
@@ -373,9 +373,10 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
 
         public int ExitCode => _app.ExitCode;
 
-        /// <summary>A top-level window of the app process (e.g. the error dialog), or null.</summary>
+        /// <summary>A window of the app process (e.g. the error dialog), or null. UIA lists an owned window under its owner.</summary>
         public Window? TopLevel(string automationId)
-            => _app.GetAllTopLevelWindows(_automation).FirstOrDefault(w => w.AutomationId == automationId);
+            => _app.GetAllTopLevelWindows(_automation).FirstOrDefault(w => w.AutomationId == automationId)
+               ?? Window.FindFirstChild(cf => cf.ByAutomationId(automationId))?.AsWindow();
 
         public AutomationElement Find(string automationId)
             => Window.FindFirstDescendant(cf => cf.ByAutomationId(automationId))

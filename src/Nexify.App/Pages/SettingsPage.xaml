@@ -12,7 +12,7 @@
 
         <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource TextBlock.Caption}">
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="4,28,0,10" />
+            <Setter Property="Margin" Value="4,24,0,10" />
         </Style>
         <Style x:Key="RowLabel" TargetType="TextBlock" BasedOn="{StaticResource TextBlock.Body}">
             <Setter Property="FontWeight" Value="Medium" />
@@ -24,8 +24,8 @@
         </Style>
         <!-- a setting row: text on the left, control on the right -->
         <Style x:Key="Row" TargetType="Grid">
-            <Setter Property="MinHeight" Value="64" />
-            <Setter Property="Margin" Value="20,10" />
+            <Setter Property="MinHeight" Value="60" />
+            <Setter Property="Margin" Value="20,8" />
         </Style>
         <Style x:Key="Divider" TargetType="Border">
             <Setter Property="Height" Value="1" />
