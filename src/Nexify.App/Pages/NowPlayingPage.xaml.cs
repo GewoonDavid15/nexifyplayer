@@ -124,6 +124,8 @@ public partial class NowPlayingPage : UserControl
     {
         if (!e.Data.GetDataPresent(DragFormat))
         {
+            // Files from Explorer are handled by the window (they open via MediaOpener).
+            if (e.Data.GetDataPresent(DataFormats.FileDrop)) return;
             e.Effects = DragDropEffects.None;
             e.Handled = true;
             return;

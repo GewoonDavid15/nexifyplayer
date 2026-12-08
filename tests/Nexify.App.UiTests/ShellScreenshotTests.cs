@@ -135,6 +135,110 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// Home with a recent list built by really playing files (N = next via the keyboard shortcut), the drop zone while
+    /// files are dragged onto it and the result of the drop, Ctrl+, and a live theme/language switch on Settings.
+    /// </summary>
+    [WindowsOnlyFact]
+    public void Home_RecentAndDrop_Screenshots()
+    {
+        if (Environment.GetEnvironmentVariable("NEXIFY_SHOWCASE_MEDIA") is not { Length: > 0 } media || !Directory.Exists(media))
+        {
+            output.WriteLine("NEXIFY_SHOWCASE_MEDIA not set; skipping home screenshots");
+            return;
+        }
+
+        var dir = ScreenshotDir();
+        string M(string name) => Path.Combine(media, name);
+        using var session = AppSession.Start(output, theme: "dark", language: "en", width: 1280, height: 800,
+            args: [M("Evening Drive.mp3"), M("Morning Light.flac"), M("Night Walk.ogg"), M("Nexify Demo.mp4")]);
+
+        session.WaitForPlayback("Evening Drive");
+        foreach (var next in new[] { "Morning Light", "Night Walk", "Nexify Demo" })
+        {
+            session.Key(FlaUI.Core.WindowsAPI.VirtualKeyShort.KEY_N);
+            session.WaitForPlayback(next);
+        }
+
+        session.Key(FlaUI.Core.WindowsAPI.VirtualKeyShort.SPACE); // pause
+        session.Select("Nav.Home");
+        Assert.True(
+            WaitUntil(() => session.Window.FindAllDescendants(cf => cf.ByAutomationId("Home.RecentItem")).Length == 4, TimeSpan.FromSeconds(5)),
+            "expected four recent files");
+        session.Shot(dir, "16-dark-home-recent");
+
+        session.Hover("Home.RecentItem", TimeSpan.FromMilliseconds(500));
+        session.Shot(dir, "17-dark-home-recent-hover", parkPointer: false);
+
+        session.DropFiles([media], session.Find("Home.DropZone"), dir, "18-dark-home-dragging");
+        session.WaitForPlayback("City Lights"); // the dropped folder, sorted naturally
+        session.Shot(dir, "19-dark-home-after-drop");
+
+        session.Key(FlaUI.Core.WindowsAPI.VirtualKeyShort.CONTROL, FlaUI.Core.WindowsAPI.VirtualKeyShort.OEM_COMMA);
+        Thread.Sleep(400);
+        session.Shot(dir, "20-dark-settings-en-via-ctrl-comma");
+
+        session.Find("Settings.Theme.Light").Patterns.SelectionItem.Pattern.Select();
+        session.Find("Settings.Language").AsComboBox().Select("Nederlands");
+        Thread.Sleep(600);
+        session.Shot(dir, "21-light-settings-nl-live-switch");
+
+        session.Select("Nav.Home");
+        session.Shot(dir, "22-light-home-recent-nl");
+    }
+
+    /// <summary>Settings in both themes and languages, at a narrow width, the settings-reset toast and the LibVLC error window.</summary>
+    [WindowsOnlyFact]
+    public void Pages_Screenshots()
+    {
+        var dir = ScreenshotDir();
+
+        using (var session = AppSession.Start(output, theme: "dark", language: "nl", width: 1280, height: 800))
+        {
+            session.Select("Nav.Settings");
+            session.Shot(dir, "23-dark-settings-nl");
+        }
+
+        using (var session = AppSession.Start(output, theme: "light", language: "en", width: 1280, height: 800))
+        {
+            session.Select("Nav.Settings");
+            session.Shot(dir, "24-light-settings-en");
+        }
+
+        using (var session = AppSession.Start(output, theme: "dark", language: "en", width: 860, height: 600))
+        {
+            session.Select("Nav.Settings");
+            session.Shot(dir, "25-dark-settings-compact-860x600");
+        }
+
+        using (var session = AppSession.Start(output, theme: "dark", language: "en", width: 1280, height: 800, rawSettings: "{ \"theme\": \"light\", oops"))
+        {
+            Assert.True(
+                WaitUntil(() => session.Window.FindAllDescendants(cf => cf.ByAutomationId("Toast.Message")).Length >= 1, TimeSpan.FromSeconds(10)),
+                "expected the settings-reset toast");
+            Assert.True(File.Exists(Path.Combine(session.DataDir, "settings.corrupt.json")), "the corrupt file should be kept");
+            session.Shot(dir, "26-dark-settings-reset-toast");
+        }
+
+        var noVlcExe = CopyAppWithoutLibVlc();
+        using (var session = AppSession.Start(output, theme: "dark", language: "en", width: 1280, height: 800, exe: noVlcExe))
+        {
+            Window? dialog = null;
+            Assert.True(WaitUntil(() => (dialog = session.TopLevel("ErrorDialog")) is not null, TimeSpan.FromSeconds(20)),
+                "expected the LibVLC error window");
+            Thread.Sleep(500);
+            session.Shot(dir, "27-dark-vlc-missing-dialog");
+            dialog!.FindFirstDescendant(cf => cf.ByAutomationId("ErrorDialog.Close"))!.AsButton().Invoke();
+            Thread.Sleep(600);
+            Assert.Null(session.TopLevel("ErrorDialog"));
+            session.Shot(dir, "28-dark-vlc-missing-after-close");
+        }
+
+        try { Directory.Delete(Path.GetDirectoryName(noVlcExe)!, recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
     [WindowsOnlyFact]
     public void Shell_MaximizeButton_ReportsHtMaxButton_AndClickMaximizes()
     {
@@ -241,11 +345,71 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
 
         public Window Window { get; }
 
-        public static AppSession Start(ITestOutputHelper output, string theme, string language, int width, int height, bool maximized = false, string[]? args = null)
+        public string DataDir => _dataDir;
+
+        /// <summary>A top-level window of the app process (e.g. the error dialog), or null.</summary>
+        public Window? TopLevel(string automationId)
+            => _app.GetAllTopLevelWindows(_automation).FirstOrDefault(w => w.AutomationId == automationId);
+
+        public AutomationElement Find(string automationId)
+            => Window.FindFirstDescendant(cf => cf.ByAutomationId(automationId))
+               ?? throw new InvalidOperationException($"{automationId} not found");
+
+        public void Key(params FlaUI.Core.WindowsAPI.VirtualKeyShort[] keys)
+        {
+            Window.SetForeground();
+            Thread.Sleep(100);
+            if (keys.Length == 1) Keyboard.Type(keys[0]);
+            else Keyboard.TypeSimultaneously(keys);
+            Thread.Sleep(300);
+        }
+
+        /// <summary>
+        /// Drags <paramref name="paths"/> from a helper window in the test process (a real OLE drag with
+        /// <see cref="DataFormats"/>.FileDrop, like Explorer) onto <paramref name="target"/>; shoots mid-drag when asked.
+        /// </summary>
+        public void DropFiles(string[] paths, AutomationElement target, string? shotDir, string? shotName)
+        {
+            using var source = new DragSource(paths, left: 1460, top: 300);
+            var start = source.Center;
+            var end = Center(target.BoundingRectangle);
+            Input.Move(start);
+            Thread.Sleep(300);
+            Input.Button(down: true);
+            Thread.Sleep(100);
+            for (var i = 1; i <= 4; i++)
+            {
+                Input.Move(new Point(start.X + i * 3, start.Y + i * 3)); // starts DoDragDrop in the helper window
+                Thread.Sleep(60);
+            }
+
+            const int steps = 30;
+            for (var i = 1; i <= steps; i++)
+            {
+                Input.Move(new Point(start.X + (end.X - start.X) * i / steps, start.Y + (end.Y - start.Y) * i / steps));
+                Thread.Sleep(30);
+            }
+
+            for (var i = 0; i < 4; i++)
+            {
+                Input.Move(new Point(end.X + (i % 2 == 0 ? 3 : -3), end.Y));
+                Thread.Sleep(60);
+            }
+
+            Thread.Sleep(300);
+            if (shotDir is not null && shotName is not null) Shot(shotDir, shotName, parkPointer: false);
+            Input.Button(down: false);
+            Thread.Sleep(500);
+        }
+
+        /// <param name="rawSettings">Written as settings.json instead of the generated one (e.g. a corrupt file).</param>
+        /// <param name="exe">The executable to launch (default <see cref="LocateAppExe"/>).</param>
+        public static AppSession Start(ITestOutputHelper output, string theme, string language, int width, int height, bool maximized = false,
+            string[]? args = null, string? rawSettings = null, string? exe = null)
         {
             var dataDir = Path.Combine(Path.GetTempPath(), "nexify-ui-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dataDir);
-            File.WriteAllText(Path.Combine(dataDir, "settings.json"), $$"""
+            File.WriteAllText(Path.Combine(dataDir, "settings.json"), rawSettings ?? $$"""
                 {
                   "theme": "{{theme}}",
                   "language": "{{language}}",
@@ -253,7 +417,7 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
                 }
                 """);
 
-            var exe = LocateAppExe();
+            exe ??= LocateAppExe();
             output.WriteLine($"Launching {exe} (data {dataDir}, {theme}/{language}, {width}x{height}{(maximized ? ", maximized" : "")})");
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
             foreach (var arg in args ?? [])
@@ -437,6 +601,81 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
                 }
             }
         }
+    }
+
+    /// <summary>A small WPF window on its own STA thread that starts a FileDrop drag when the left button moves over it.</summary>
+    private sealed class DragSource : IDisposable
+    {
+        private const double Size = 160;
+        private readonly Thread _thread;
+        private System.Windows.Window? _window;
+
+        public DragSource(string[] paths, double left, double top)
+        {
+            using var ready = new ManualResetEventSlim();
+            _thread = new Thread(() =>
+            {
+                var window = new System.Windows.Window
+                {
+                    Title = "Nexify UI test drag source",
+                    Left = left,
+                    Top = top,
+                    Width = Size,
+                    Height = Size,
+                    WindowStyle = System.Windows.WindowStyle.ToolWindow,
+                    ResizeMode = System.Windows.ResizeMode.NoResize,
+                    Topmost = true,
+                    ShowInTaskbar = false,
+                    Background = System.Windows.Media.Brushes.SlateGray,
+                };
+                var dragging = false;
+                window.MouseMove += (_, e) =>
+                {
+                    if (dragging || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+                    dragging = true;
+                    var data = new System.Windows.DataObject(System.Windows.DataFormats.FileDrop, paths);
+                    System.Windows.DragDrop.DoDragDrop(window, data, System.Windows.DragDropEffects.Copy);
+                };
+                window.Closed += (_, _) => window.Dispatcher.InvokeShutdown();
+                window.Show();
+                _window = window;
+                ready.Set();
+                System.Windows.Threading.Dispatcher.Run();
+            });
+            _thread.SetApartmentState(ApartmentState.STA);
+            _thread.IsBackground = true;
+            _thread.Start();
+            if (!ready.Wait(TimeSpan.FromSeconds(10))) throw new InvalidOperationException("drag source window did not open");
+            Thread.Sleep(500);
+            // Screen pixels at 100 % scaling (CI); the window is DIP-positioned.
+            Center = new Point((int)(left + Size / 2), (int)(top + Size / 2));
+        }
+
+        public Point Center { get; }
+
+        public void Dispose()
+        {
+            if (_window is { } w) w.Dispatcher.Invoke(w.Close);
+            _thread.Join(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    /// <summary>Copies the app's build output without LibVLC, so loading it fails for real (spec 5 error window).</summary>
+    private static string CopyAppWithoutLibVlc()
+    {
+        var sourceDir = Path.GetDirectoryName(LocateAppExe())!;
+        var target = Path.Combine(Path.GetTempPath(), "nexify-novlc-" + Guid.NewGuid().ToString("N"));
+        foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(sourceDir, file);
+            if (relative.StartsWith("libvlc" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+            if (Path.GetFileName(file).StartsWith("libvlc", StringComparison.OrdinalIgnoreCase)) continue;
+            var dest = Path.Combine(target, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            File.Copy(file, dest);
+        }
+
+        return Path.Combine(target, "NexifyPlayer.exe");
     }
 
     /// <summary>Raw mouse input through SendInput (absolute moves, left button).</summary>

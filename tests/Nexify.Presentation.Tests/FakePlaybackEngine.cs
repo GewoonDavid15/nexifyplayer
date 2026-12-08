@@ -164,52 +164,92 @@ public sealed class FakeSettingsService : ISettingsService
 
 public sealed class FakeRecentFiles : IRecentFilesService
 {
+    private readonly List<RecentFile> _items = [];
+
     public List<MediaItem> Added { get; } = [];
+    public int ClearCalls { get; private set; }
+    public List<string> Removed { get; } = [];
 
     public void Load()
     {
     }
 
-    public IReadOnlyList<RecentFile> GetVisible() => [];
-    public void Add(MediaItem item) => Added.Add(item);
+    public IReadOnlyList<RecentFile> GetVisible() => [.. _items];
+
+    public void Add(MediaItem item)
+    {
+        Added.Add(item);
+        _items.RemoveAll(r => r.Path == item.Path);
+        _items.Insert(0, new RecentFile(item.Path, item.Kind, DateTimeOffset.UtcNow));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     public void Remove(string path)
     {
+        Removed.Add(path);
+        if (_items.RemoveAll(r => r.Path == path) > 0) Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public void Clear()
     {
+        ClearCalls++;
+        _items.Clear();
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public event EventHandler? Changed
-    {
-        add { }
-        remove { }
-    }
+    public event EventHandler? Changed;
 }
 
 /// <summary>Returns "key" or "key|arg1|arg2", so tests can check which text was used.</summary>
 public sealed class FakeLocalization : ILocalizationService
 {
-    public IReadOnlyList<LanguageInfo> Available { get; } = [new("en", "English")];
-    public string CurrentCode => "en";
+    public IReadOnlyList<LanguageInfo> Available { get; } = [new("en", "English"), new("nl", "Nederlands")];
+    public string CurrentCode { get; private set; } = "en";
 
     public void SetLanguage(string code)
     {
+        if (Available.All(l => l.Code != code)) return;
+        CurrentCode = code;
+        LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public string this[string key] => key;
     public string Format(string key, params object[] args) => string.Join("|", [key, .. args.Select(a => a.ToString())]);
 
-    public event EventHandler? LanguageChanged
-    {
-        add { }
-        remove { }
-    }
+    public event EventHandler? LanguageChanged;
 }
 
 public sealed class RecordingNotifications : INotificationService
 {
     public List<(string Message, NotificationKind Kind)> Shown { get; } = [];
     public void Show(string message, NotificationKind kind = NotificationKind.Info) => Shown.Add((message, kind));
+}
+
+public sealed class FakeThemeService : IThemeService
+{
+    public List<ThemeMode> Applied { get; } = [];
+    public ThemeMode Mode { get; private set; } = ThemeMode.Dark;
+    public bool IsDarkEffective => Mode != ThemeMode.Light;
+
+    public void Apply(ThemeMode mode)
+    {
+        Applied.Add(mode);
+        Mode = mode;
+        EffectiveThemeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public event EventHandler? EffectiveThemeChanged;
+}
+
+public sealed class FakeFileDialogs : IFileDialogService
+{
+    public IReadOnlyList<string> FilesToPick { get; set; } = [];
+    public string? FolderToPick { get; set; }
+    public List<string> Explored { get; } = [];
+    public List<string> OpenedFiles { get; } = [];
+
+    public IReadOnlyList<string> PickFiles() => FilesToPick;
+    public string? PickFolder() => FolderToPick;
+    public void OpenInExplorer(string path) => Explored.Add(path);
+    public void OpenFile(string path) => OpenedFiles.Add(path);
 }

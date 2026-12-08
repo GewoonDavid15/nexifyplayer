@@ -25,6 +25,8 @@
     <Resource Include="Assets\nexify.ico" />
     <Resource Include="Assets\nexify-mark.png" />
     <Content Include="Assets\Fonts\*-OFL.txt" Link="Licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Shown via "Third-party licenses" on the settings page; plain text so it opens in Notepad on every PC. -->
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Nexify.Core\Nexify.Core.csproj" />
