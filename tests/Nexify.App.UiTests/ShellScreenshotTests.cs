@@ -162,10 +162,17 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
 
         session.Key(FlaUI.Core.WindowsAPI.VirtualKeyShort.SPACE); // pause
         session.Select("Nav.Home");
-        Assert.True(
-            WaitUntil(() => session.Window.FindAllDescendants(cf => cf.ByAutomationId("Home.RecentItem")).Length == 4, TimeSpan.FromSeconds(5)),
-            "expected four recent files");
+        Thread.Sleep(500);
         session.Shot(dir, "16-dark-home-recent");
+        var recentRows = WaitUntil(() => session.Window.FindAllDescendants(cf => cf.ByAutomationId("Home.RecentItem")).Length == 4, TimeSpan.FromSeconds(5));
+        if (!recentRows)
+        {
+            var list = session.Window.FindFirstDescendant(cf => cf.ByAutomationId("Home.RecentList"));
+            output.WriteLine("Home.RecentList: " + (list is null ? "not found" : string.Join(" | ",
+                list.FindAllDescendants().Select(e => $"{e.ControlType}:{e.Properties.AutomationId.ValueOrDefault}:{e.Properties.Name.ValueOrDefault}"))));
+        }
+
+        Assert.True(recentRows, "expected four recent files");
 
         session.Hover("Home.RecentItem", TimeSpan.FromMilliseconds(500));
         session.Shot(dir, "17-dark-home-recent-hover", parkPointer: false);
@@ -220,7 +227,8 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
             session.Shot(dir, "26-dark-settings-reset-toast");
         }
 
-        var noVlcExe = CopyAppWithoutLibVlc();
+        // Native LibVLC removed: the app stays open with playback disabled and explains it in the error window.
+        var noVlcExe = CopyAppWithout(relative => relative.StartsWith("libvlc" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
         using (var session = AppSession.Start(output, theme: "dark", language: "en", width: 1280, height: 800, exe: noVlcExe))
         {
             Window? dialog = null;
@@ -234,9 +242,23 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
             session.Shot(dir, "28-dark-vlc-missing-after-close");
         }
 
-        try { Directory.Delete(Path.GetDirectoryName(noVlcExe)!, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        // A managed assembly missing: startup fails; the error window appears without the main window, then the app exits.
+        var brokenExe = CopyAppWithout(relative => relative.Equals("LibVLCSharp.dll", StringComparison.OrdinalIgnoreCase));
+        using (var session = AppSession.Start(output, theme: "dark", language: "en", width: 1280, height: 800, exe: brokenExe,
+                   expectedWindowId: "ErrorDialog"))
+        {
+            session.Shot(dir, "29-startup-failure-dialog");
+            session.Find("ErrorDialog.Close").AsButton().Invoke();
+            Assert.True(WaitUntil(() => session.HasExited, TimeSpan.FromSeconds(10)), "the app should exit after a failed startup");
+            Assert.Equal(1, session.ExitCode);
+        }
+
+        foreach (var exe in new[] { noVlcExe, brokenExe })
+        {
+            try { Directory.Delete(Path.GetDirectoryName(exe)!, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     [WindowsOnlyFact]
@@ -347,6 +369,10 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
 
         public string DataDir => _dataDir;
 
+        public bool HasExited => _app.HasExited;
+
+        public int ExitCode => _app.ExitCode;
+
         /// <summary>A top-level window of the app process (e.g. the error dialog), or null.</summary>
         public Window? TopLevel(string automationId)
             => _app.GetAllTopLevelWindows(_automation).FirstOrDefault(w => w.AutomationId == automationId);
@@ -405,7 +431,7 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
         /// <param name="rawSettings">Written as settings.json instead of the generated one (e.g. a corrupt file).</param>
         /// <param name="exe">The executable to launch (default <see cref="LocateAppExe"/>).</param>
         public static AppSession Start(ITestOutputHelper output, string theme, string language, int width, int height, bool maximized = false,
-            string[]? args = null, string? rawSettings = null, string? exe = null)
+            string[]? args = null, string? rawSettings = null, string? exe = null, string expectedWindowId = "MainWindow")
         {
             var dataDir = Path.Combine(Path.GetTempPath(), "nexify-ui-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dataDir);
@@ -433,7 +459,7 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
             {
                 var window = app.GetMainWindow(automation, StartTimeout)
                     ?? throw new InvalidOperationException("main window did not appear");
-                Assert.Equal("MainWindow", window.AutomationId);
+                Assert.Equal(expectedWindowId, window.AutomationId);
                 window.SetForeground();
                 Thread.Sleep(1500); // first render, fonts, theme
                 return new AppSession(output, app, automation, window, dataDir);
@@ -559,7 +585,7 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
         {
             try
             {
-                _app.Close();
+                if (!_app.HasExited) _app.Close();
                 if (!_app.HasExited)
                 {
                     _app.WaitWhileMainHandleIsMissing(TimeSpan.FromSeconds(1));
@@ -660,16 +686,18 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
         }
     }
 
-    /// <summary>Copies the app's build output without LibVLC, so loading it fails for real (spec 5 error window).</summary>
-    private static string CopyAppWithoutLibVlc()
+    /// <summary>
+    /// Copies the app's build output without some files, to reproduce a damaged installation for real:
+    /// without the native LibVLC folder (spec 5 "LibVLC cannot be loaded") or without a managed assembly (startup failure).
+    /// </summary>
+    private static string CopyAppWithout(Func<string, bool> skip)
     {
         var sourceDir = Path.GetDirectoryName(LocateAppExe())!;
-        var target = Path.Combine(Path.GetTempPath(), "nexify-novlc-" + Guid.NewGuid().ToString("N"));
+        var target = Path.Combine(Path.GetTempPath(), "nexify-broken-" + Guid.NewGuid().ToString("N"));
         foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(sourceDir, file);
-            if (relative.StartsWith("libvlc" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-            if (Path.GetFileName(file).StartsWith("libvlc", StringComparison.OrdinalIgnoreCase)) continue;
+            if (skip(relative)) continue;
             var dest = Path.Combine(target, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
             File.Copy(file, dest);

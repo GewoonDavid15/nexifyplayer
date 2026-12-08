@@ -41,7 +41,13 @@
         <ScrollViewer.Resources>
             <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBar.Thin}" />
         </ScrollViewer.Resources>
-        <StackPanel Margin="32,20,32,24" MaxWidth="820" HorizontalAlignment="Stretch">
+        <!-- left-aligned like the other pages; the content column stops growing at 860 px -->
+        <Grid Margin="32,20,32,24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MaxWidth="860" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel>
             <TextBlock Style="{StaticResource TextBlock.Display}" Text="{loc:T nav.settings}" />
             <TextBlock Margin="0,6,0,0" Style="{StaticResource TextBlock.Body}" Foreground="{DynamicResource Text.Muted}"
                        Text="{loc:T settings.subtitle}" />
@@ -247,5 +253,6 @@
                 </StackPanel>
             </Border>
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </UserControl>

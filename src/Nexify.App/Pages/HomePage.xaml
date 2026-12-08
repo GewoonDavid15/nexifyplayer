@@ -232,7 +232,7 @@
         </Grid>
 
         <!-- ============================================================ recently opened -->
-        <Grid Grid.Row="3" Margin="0,28,0,12">
+        <Grid Grid.Row="3" Margin="0,28,0,12" MinHeight="32">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
