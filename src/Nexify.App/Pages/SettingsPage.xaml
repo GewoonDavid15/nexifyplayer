@@ -35,6 +35,18 @@
         <Style x:Key="SettingsCard" TargetType="Border" BasedOn="{StaticResource Card}">
             <Setter Property="Padding" Value="0" />
         </Style>
+        <!-- An option of a segmented group. The host Border has no UIA peer, so each option carries the group in its
+             name for screen readers, e.g. "Theme: Dark" (the group name is the host's AutomationProperties.Name). -->
+        <Style x:Key="Segmented.Option" TargetType="RadioButton" BasedOn="{StaticResource RadioButton.Segmented}">
+            <Setter Property="AutomationProperties.Name">
+                <Setter.Value>
+                    <MultiBinding StringFormat="{}{0}: {1}">
+                        <Binding Path="(AutomationProperties.Name)" RelativeSource="{RelativeSource AncestorType=Border}" />
+                        <Binding Path="Content" RelativeSource="{RelativeSource Self}" />
+                    </MultiBinding>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
@@ -66,15 +78,15 @@
                             <TextBlock Style="{StaticResource RowHint}" Text="{loc:T settings.themeHint}" />
                         </StackPanel>
                         <Border Grid.Column="1" Style="{StaticResource Segmented.Host}" VerticalAlignment="Center"
-                                AutomationProperties.AutomationId="Settings.Theme">
+                                AutomationProperties.AutomationId="Settings.Theme" AutomationProperties.Name="{loc:T settings.theme}">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource RadioButton.Segmented}" GroupName="Theme" Content="{loc:T settings.themeDark}"
+                                <RadioButton Style="{StaticResource Segmented.Option}" GroupName="Theme" Content="{loc:T settings.themeDark}"
                                              IsChecked="{Binding Theme, Converter={StaticResource Eq}, ConverterParameter=Dark}"
                                              AutomationProperties.AutomationId="Settings.Theme.Dark" />
-                                <RadioButton Style="{StaticResource RadioButton.Segmented}" GroupName="Theme" Content="{loc:T settings.themeLight}"
+                                <RadioButton Style="{StaticResource Segmented.Option}" GroupName="Theme" Content="{loc:T settings.themeLight}"
                                              IsChecked="{Binding Theme, Converter={StaticResource Eq}, ConverterParameter=Light}"
                                              AutomationProperties.AutomationId="Settings.Theme.Light" />
-                                <RadioButton Style="{StaticResource RadioButton.Segmented}" GroupName="Theme" Content="{loc:T settings.themeSystem}"
+                                <RadioButton Style="{StaticResource Segmented.Option}" GroupName="Theme" Content="{loc:T settings.themeSystem}"
                                              IsChecked="{Binding Theme, Converter={StaticResource Eq}, ConverterParameter=System}"
                                              AutomationProperties.AutomationId="Settings.Theme.System" />
                             </StackPanel>
@@ -143,11 +155,11 @@
                             <TextBlock Style="{StaticResource RowHint}" Text="{loc:T settings.seekStepHint}" />
                         </StackPanel>
                         <Border Grid.Column="1" Style="{StaticResource Segmented.Host}" VerticalAlignment="Center"
-                                AutomationProperties.AutomationId="Settings.SeekStep">
+                                AutomationProperties.AutomationId="Settings.SeekStep" AutomationProperties.Name="{loc:T settings.seekStep}">
                             <StackPanel Orientation="Horizontal">
                                 <StackPanel.Resources>
                                     <!-- "5 s" etc.: the number comes from Tag, the unit from common.seconds -->
-                                    <Style TargetType="RadioButton" BasedOn="{StaticResource RadioButton.Segmented}">
+                                    <Style TargetType="RadioButton" BasedOn="{StaticResource Segmented.Option}">
                                         <Setter Property="GroupName" Value="SeekStep" />
                                         <Setter Property="MinWidth" Value="60" />
                                         <Setter Property="Content">
@@ -180,12 +192,12 @@
                             <TextBlock Style="{StaticResource RowHint}" Text="{loc:T settings.openBehaviorHint}" />
                         </StackPanel>
                         <Border Grid.Column="1" Style="{StaticResource Segmented.Host}" VerticalAlignment="Center"
-                                AutomationProperties.AutomationId="Settings.OpenBehavior">
+                                AutomationProperties.AutomationId="Settings.OpenBehavior" AutomationProperties.Name="{loc:T settings.openBehavior}">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource RadioButton.Segmented}" GroupName="OpenBehavior" Content="{loc:T settings.openReplace}"
+                                <RadioButton Style="{StaticResource Segmented.Option}" GroupName="OpenBehavior" Content="{loc:T settings.openReplace}"
                                              IsChecked="{Binding OpenBehavior, Converter={StaticResource Eq}, ConverterParameter=Replace}"
                                              AutomationProperties.AutomationId="Settings.OpenBehavior.Replace" />
-                                <RadioButton Style="{StaticResource RadioButton.Segmented}" GroupName="OpenBehavior" Content="{loc:T settings.openAppend}"
+                                <RadioButton Style="{StaticResource Segmented.Option}" GroupName="OpenBehavior" Content="{loc:T settings.openAppend}"
                                              IsChecked="{Binding OpenBehavior, Converter={StaticResource Eq}, ConverterParameter=Append}"
                                              AutomationProperties.AutomationId="Settings.OpenBehavior.Append" />
                             </StackPanel>
@@ -223,7 +235,8 @@
                             <TextBlock Style="{StaticResource RowHint}" Text="{loc:T settings.licensesHint}" />
                         </StackPanel>
                         <Button Grid.Column="1" Style="{StaticResource Button.Subtle}" VerticalAlignment="Center"
-                                Command="{Binding OpenLicensesCommand}" AutomationProperties.AutomationId="Settings.Licenses">
+                                Command="{Binding OpenLicensesCommand}" AutomationProperties.AutomationId="Settings.Licenses"
+                                AutomationProperties.Name="{loc:T settings.licenses}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="14" Text="&#xE8A5;" VerticalAlignment="Center"
                                            Margin="0,0,8,0" TextOptions.TextRenderingMode="Grayscale" />
@@ -242,7 +255,8 @@
                             <TextBlock Style="{StaticResource RowHint}" Text="{loc:T settings.logFolderHint}" />
                         </StackPanel>
                         <Button Grid.Column="1" Style="{StaticResource Button.Subtle}" VerticalAlignment="Center"
-                                Command="{Binding OpenLogFolderCommand}" AutomationProperties.AutomationId="Settings.OpenLogFolder">
+                                Command="{Binding OpenLogFolderCommand}" AutomationProperties.AutomationId="Settings.OpenLogFolder"
+                                AutomationProperties.Name="{loc:T settings.openLogFolder}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="14" Text="&#xE838;" VerticalAlignment="Center"
                                            Margin="0,0,8,0" TextOptions.TextRenderingMode="Grayscale" />

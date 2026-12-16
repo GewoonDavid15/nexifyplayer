@@ -47,7 +47,7 @@
 
             <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Margin="0,26,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="LogButton" Style="{StaticResource Button.Subtle}" Click="OnOpenLogFolder"
-                        AutomationProperties.AutomationId="ErrorDialog.OpenLogFolder">
+                        AutomationProperties.AutomationId="ErrorDialog.OpenLogFolder" AutomationProperties.Name="{loc:T settings.openLogFolder}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="14" Text="&#xE838;" VerticalAlignment="Center"
                                    Margin="0,0,8,0" TextOptions.TextRenderingMode="Grayscale" />

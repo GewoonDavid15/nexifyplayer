@@ -17,41 +17,25 @@
         <conv:FolderPathConverter x:Key="FolderPath" />
         <conv:LocalDateTimeConverter x:Key="LocalDateTime" />
 
-        <!-- One recent row: a 56 px button (click plays) with a remove button that appears on hover/focus. -->
+        <!-- The play part of a recent row: a 56 px button (click plays). The hover highlight lives on the row (RecentTemplate)
+             so it stays while the pointer is on the remove button next to it. -->
         <Style x:Key="RecentRow" TargetType="Button" BasedOn="{StaticResource Button.Base}">
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual.Row}" />
             <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="Foreground" Value="{DynamicResource Text.Body}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Height" Value="56" />
-            <Setter Property="Margin" Value="0,0,0,2" />
             <Setter Property="Padding" Value="8,0,8,0" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid Background="Transparent">
-                            <Border x:Name="HoverLayer" Background="{DynamicResource Bg.SurfaceHover}" CornerRadius="12" Opacity="0" />
+                            <Border x:Name="PressedLayer" Background="{DynamicResource Accent.Soft}" CornerRadius="12" Opacity="0" />
                             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="HoverLayer" Property="Background" Value="{DynamicResource Accent.Soft}" />
+                                <Setter TargetName="PressedLayer" Property="Opacity" Value="1" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -59,65 +43,83 @@
             </Setter>
         </Style>
 
+        <!-- One recent row: the play button and the remove button are siblings (no button inside a button); the remove
+             button sits on top of the row's right edge and appears while the row is hovered or has keyboard focus. -->
         <DataTemplate x:Key="RecentTemplate" DataType="{x:Type recent:RecentFile}">
-            <Button Style="{StaticResource RecentRow}"
-                    Command="{Binding DataContext.PlayRecentCommand, ElementName=Self}" CommandParameter="{Binding}"
-                    AutomationProperties.AutomationId="Home.RecentItem"
-                    AutomationProperties.Name="{Binding Path, Converter={StaticResource FileName}}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Grid Width="36" Height="36">
-                        <Border CornerRadius="10" Background="{DynamicResource Bg.SurfaceHover}" />
-                        <TextBlock x:Name="Glyph" FontFamily="{DynamicResource IconFont}" FontSize="15" Text="&#xE8D6;"
-                                   Foreground="{DynamicResource Accent.Text}" TextOptions.TextRenderingMode="Grayscale"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Grid x:Name="Row" Margin="0,0,0,2" Background="Transparent">
+                <Border x:Name="HoverLayer" Background="{DynamicResource Bg.SurfaceHover}" CornerRadius="12" Opacity="0" />
+                <Button Style="{StaticResource RecentRow}"
+                        Command="{Binding DataContext.PlayRecentCommand, ElementName=Self}" CommandParameter="{Binding}"
+                        AutomationProperties.AutomationId="Home.RecentItem"
+                        AutomationProperties.Name="{Binding Path, Converter={StaticResource FileName}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <!-- room for the remove button on top -->
+                            <ColumnDefinition Width="32" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="36" Height="36">
+                            <Border CornerRadius="10" Background="{DynamicResource Bg.SurfaceHover}" />
+                            <TextBlock x:Name="Glyph" FontFamily="{DynamicResource IconFont}" FontSize="15" Text="&#xE8D6;"
+                                       Foreground="{DynamicResource Accent.Text}" TextOptions.TextRenderingMode="Grayscale"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource TextBlock.Body}" FontWeight="Medium" Foreground="{DynamicResource Text.Primary}"
+                                       TextTrimming="CharacterEllipsis" Text="{Binding Path, Converter={StaticResource FileName}}" />
+                            <TextBlock Style="{StaticResource TextBlock.Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                       Text="{Binding Path, Converter={StaticResource FolderPath}}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Style="{StaticResource TextBlock.Caption}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                   Typography.NumeralAlignment="Tabular">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource LocalDateTime}">
+                                    <Binding Path="OpenedAtUtc" />
+                                    <Binding Source="{x:Static loc:LocProxy.Instance}" Path="[language.name]" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Grid>
-                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource TextBlock.Body}" FontWeight="Medium" Foreground="{DynamicResource Text.Primary}"
-                                   TextTrimming="CharacterEllipsis" Text="{Binding Path, Converter={StaticResource FileName}}" />
-                        <TextBlock Style="{StaticResource TextBlock.Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
-                                   Text="{Binding Path, Converter={StaticResource FolderPath}}" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="2" Style="{StaticResource TextBlock.Caption}" VerticalAlignment="Center" Margin="0,0,8,0"
-                               Typography.NumeralAlignment="Tabular">
-                        <TextBlock.Text>
-                            <MultiBinding Converter="{StaticResource LocalDateTime}">
-                                <Binding Path="OpenedAtUtc" />
-                                <Binding Source="{x:Static loc:LocProxy.Instance}" Path="[language.name]" />
-                            </MultiBinding>
-                        </TextBlock.Text>
-                    </TextBlock>
-                    <Button Grid.Column="3" Width="32" Height="32" FontSize="12" Content="&#xE711;"
-                            TextOptions.TextRenderingMode="Grayscale"
-                            ToolTip="{loc:T home.removeRecent}" AutomationProperties.Name="{loc:T home.removeRecent}"
-                            AutomationProperties.AutomationId="Home.RemoveRecent"
-                            Command="{Binding DataContext.RemoveRecentCommand, ElementName=Self}" CommandParameter="{Binding}">
-                        <Button.Style>
-                            <!-- only visible while the row is hovered or has keyboard focus -->
-                            <Style TargetType="Button" BasedOn="{StaticResource Button.Icon}">
-                                <Setter Property="Opacity" Value="0" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                        <Setter Property="Opacity" Value="1" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                        <Setter Property="Opacity" Value="1" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-                </Grid>
-            </Button>
+                </Button>
+                <Button x:Name="RemoveButton" Width="32" Height="32" Margin="0,0,8,0" FontSize="12" Content="&#xE711;"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" TextOptions.TextRenderingMode="Grayscale"
+                        ToolTip="{loc:T home.removeRecent}" AutomationProperties.Name="{loc:T home.removeRecent}"
+                        AutomationProperties.AutomationId="Home.RemoveRecent"
+                        Command="{Binding DataContext.RemoveRecentCommand, ElementName=Self}" CommandParameter="{Binding}">
+                    <Button.Style>
+                        <!-- hidden by default; the row triggers below show it (a local value would override them) -->
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Icon}">
+                            <Setter Property="Opacity" Value="0" />
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static media:MediaKind.Video}">
                     <Setter TargetName="Glyph" Property="Text" Value="&#xE714;" />
                 </DataTrigger>
+                <Trigger SourceName="Row" Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter TargetName="RemoveButton" Property="Opacity" Value="1" />
+                </Trigger>
+                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="RemoveButton" Property="Opacity" Value="1" />
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.1" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
@@ -185,7 +187,7 @@
                 </TextBlock>
                 <StackPanel Margin="0,18,0,0" Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button Style="{StaticResource Button.Accent}" Command="{Binding OpenFilesCommand}"
-                            AutomationProperties.AutomationId="Home.OpenFiles">
+                            AutomationProperties.AutomationId="Home.OpenFiles" AutomationProperties.Name="{loc:T home.openFiles}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="15" Text="&#xE8E5;" VerticalAlignment="Center"
                                        Margin="0,0,8,0" TextOptions.TextRenderingMode="Grayscale" />
@@ -193,7 +195,7 @@
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource Button.Subtle}" Margin="10,0,0,0" Command="{Binding OpenFolderCommand}"
-                            AutomationProperties.AutomationId="Home.OpenFolder">
+                            AutomationProperties.AutomationId="Home.OpenFolder" AutomationProperties.Name="{loc:T home.openFolder}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="15" Text="&#xE838;" VerticalAlignment="Center"
                                        Margin="0,0,8,0" TextOptions.TextRenderingMode="Grayscale" />
@@ -212,19 +214,29 @@
                     <Ellipse Stroke="{DynamicResource Border.Subtle}" StrokeThickness="2.5" />
                     <Path Stroke="{DynamicResource Accent.Text}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                           Data="M 10,1.25 A 8.75,8.75 0 0 1 18.75,10" RenderTransformOrigin="0.5,0.5">
+                        <!-- spins only while scanning; a hidden spinner must not keep animating -->
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Opener.IsBusy}" Value="True">
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard x:Name="ScanSpin">
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                     From="0" To="360" Duration="0:0:0.9" RepeatBehavior="Forever" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions>
+                                            <StopStoryboard BeginStoryboardName="ScanSpin" />
+                                        </DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
                         <Path.RenderTransform>
-                            <RotateTransform x:Name="ScanRotate" />
+                            <RotateTransform />
                         </Path.RenderTransform>
-                        <Path.Triggers>
-                            <EventTrigger RoutedEvent="Loaded">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="ScanRotate" Storyboard.TargetProperty="Angle"
-                                                         From="0" To="360" Duration="0:0:0.9" RepeatBehavior="Forever" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                        </Path.Triggers>
                     </Path>
                 </Grid>
                 <TextBlock Style="{StaticResource TextBlock.Subtitle}" VerticalAlignment="Center" Text="{loc:T home.scanning}" />
