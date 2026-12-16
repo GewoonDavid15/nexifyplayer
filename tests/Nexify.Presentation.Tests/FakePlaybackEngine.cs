@@ -7,7 +7,7 @@ using Nexify.Presentation;
 
 namespace Nexify.Presentation.Tests;
 
-/// <summary>Records calls and lets tests raise the engine events. Always ready.</summary>
+/// <summary>Records calls and lets tests raise the engine events. Ready unless a test says otherwise.</summary>
 public sealed class FakePlaybackEngine : IPlaybackEngine
 {
     public List<MediaItem> Opened { get; } = [];
@@ -16,7 +16,14 @@ public sealed class FakePlaybackEngine : IPlaybackEngine
     public int StopCalls { get; private set; }
     public int ToggleCalls { get; private set; }
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    /// <summary>When set, <see cref="InitializeAsync"/> waits for it; its result becomes <see cref="IsReady"/> (false = LibVLC failed).</summary>
+    public TaskCompletionSource<bool>? InitializeGate { get; set; }
+
+    public async Task InitializeAsync()
+    {
+        if (InitializeGate is { } gate) IsReady = await gate.Task;
+    }
+
     public bool IsReady { get; set; } = true;
     public PlaybackState State { get; set; } = PlaybackState.Idle;
     public MediaItem? Current { get; private set; }

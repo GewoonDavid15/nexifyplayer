@@ -39,6 +39,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     private Guid? _recordedRecent;
     private int _failures;
     private bool _restoring;
+    private readonly TaskCompletionSource _engineInitialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public PlayerViewModel(
         IPlaybackEngine engine,
@@ -91,6 +92,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         _queue.Repeat = Repeat;
 
         _isReady = _engine.IsReady;
+        if (_isReady) _engineInitialized.TrySetResult();
         _videoSource = _engine.VideoSurfaceSource;
 
         _queue.Changed += (_, _) => SyncQueue();
@@ -217,16 +219,30 @@ public sealed partial class PlayerViewModel : ObservableObject
     public async Task InitializeEngineAsync()
     {
         IsEngineLoading = !_engine.IsReady;
-        await _engine.InitializeAsync().ConfigureAwait(false);
-        _dispatcher.Post(() =>
+        try
         {
-            IsEngineLoading = false;
-            IsReady = _engine.IsReady;
-            VideoSource = _engine.VideoSurfaceSource;
-            _engine.Volume = Volume;
-            _engine.IsMuted = IsMuted;
-        });
+            await _engine.InitializeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _dispatcher.Post(() =>
+            {
+                IsEngineLoading = false;
+                IsReady = _engine.IsReady;
+                VideoSource = _engine.VideoSurfaceSource;
+                _engine.Volume = Volume;
+                _engine.IsMuted = IsMuted;
+                _engineInitialized.TrySetResult();
+            });
+        }
     }
+
+    /// <summary>
+    /// Completes once <see cref="InitializeEngineAsync"/> has finished and <see cref="IsReady"/> is up to date (already
+    /// completed when the engine was ready from the start). It never faults: check <see cref="IsReady"/> afterwards to
+    /// see whether LibVLC loaded.
+    /// </summary>
+    public Task WhenEngineInitialized => _engineInitialized.Task;
 
     /// <summary>
     /// Replace: the queue becomes <paramref name="items"/> and the first one plays.

@@ -455,6 +455,44 @@ public class PlayerViewModelTests
         Assert.Same(_engine.VideoSurfaceSource, vm.VideoSource);
     }
 
+    [Fact]
+    public void WhenEngineInitialized_ReadyEngine_IsCompleted()
+    {
+        Assert.True(_vm.WhenEngineInitialized.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task WhenEngineInitialized_CompletesAfterLoading_WithIsReadyUpdated()
+    {
+        _engine.IsReady = false;
+        _engine.InitializeGate = new TaskCompletionSource<bool>();
+        var vm = Create();
+        var init = vm.InitializeEngineAsync();
+        Assert.False(vm.WhenEngineInitialized.IsCompleted);
+
+        _engine.InitializeGate.SetResult(true);
+        await init;
+        await vm.WhenEngineInitialized.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(vm.IsReady);
+    }
+
+    [Fact]
+    public async Task WhenEngineInitialized_EngineFailed_CompletesWithNotReady()
+    {
+        _engine.IsReady = false;
+        _engine.InitializeGate = new TaskCompletionSource<bool>();
+        var vm = Create();
+        var init = vm.InitializeEngineAsync();
+
+        _engine.InitializeGate.SetResult(false);
+        await init;
+        await vm.WhenEngineInitialized.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(vm.IsReady);
+        Assert.False(vm.IsEngineLoading);
+    }
+
     // ------------------------------------------------------------------ stale events (fix round 1)
 
     [Fact]

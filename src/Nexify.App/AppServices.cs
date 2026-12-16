@@ -87,9 +87,6 @@ public sealed class AppServices : IDisposable
     /// <summary>The third-party notices next to the executable (shown via "Third-party licenses").</summary>
     public static string LicensesFile => Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
 
-    /// <summary>Completes when LibVLC has loaded (or failed to; see <see cref="IPlaybackEngine.InitializeAsync"/>).</summary>
-    public Task EngineReady { get; private set; } = Task.CompletedTask;
-
     /// <summary>
     /// Spec 4.1 step 1-2: paths, logging, settings, recent files, language and theme, then the view models.
     /// If a step throws, whatever was already created is disposed (and the log flushed) before the exception propagates.
@@ -133,7 +130,9 @@ public sealed class AppServices : IDisposable
             var notifications = new NotificationsViewModel(dispatcher);
             var player = new PlayerViewModel(engine, queue, settings, recent, localization, notifications, dispatcher);
             var fileDialogs = new FileDialogService(localization, log);
-            var opener = new MediaOpener(player, settings, notifications, localization);
+            var openLog = log;
+            var opener = new MediaOpener(player, settings, notifications, localization,
+                (ex, count) => openLog.Error(ex, "Opening {Count} path(s) failed", count));
             var home = new HomeViewModel(recent, opener, fileDialogs, dispatcher);
             var settingsPage = new SettingsViewModel(settings, theme, localization, fileDialogs, paths.LogDir, LicensesFile);
 
@@ -158,7 +157,7 @@ public sealed class AppServices : IDisposable
     /// <param name="onFailed">Called on the UI thread when LibVLC could not be loaded.</param>
     public void StartEngine(Action onFailed)
     {
-        EngineReady = StartEngineAsync(onFailed);
+        _ = StartEngineAsync(onFailed);
     }
 
     private async Task StartEngineAsync(Action onFailed)
@@ -186,24 +185,7 @@ public sealed class AppServices : IDisposable
         }
 
         Log.Information("Opening {Count} path(s) from the command line", Args.Length);
-        _ = OpenLoggedAsync(Args);
-    }
-
-    /// <summary>Opens paths through <see cref="MediaOpener"/>; an unexpected failure is logged and reported as a toast.</summary>
-    public async Task OpenLoggedAsync(IReadOnlyList<string> paths)
-    {
-        try
-        {
-            await Opener.OpenPathsAsync(paths);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Opening {Count} path(s) failed", paths.Count);
-            Notifications.Show(Localization["error.unexpected"], NotificationKind.Error);
-        }
+        _ = Opener.OpenPathsAsync(Args); // never throws: failures are logged and shown as a toast
     }
 
     private static string? ToAbsolutePath(string arg)

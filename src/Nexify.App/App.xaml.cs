@@ -65,7 +65,7 @@ public partial class App : Application
         _services = services;
 
         var window = new MainWindow(services.Shell, services.Theme, services.Player, services.Notifications,
-            services.Home, services.SettingsPage, services.OpenLoggedAsync);
+            services.Home, services.SettingsPage, paths => services.Opener.OpenPathsAsync(paths));
         WindowPlacement.Apply(window, services.Settings.Current.Window);
         window.Closing += (_, _) => SaveWindowPlacement(window);
         MainWindow = window;
