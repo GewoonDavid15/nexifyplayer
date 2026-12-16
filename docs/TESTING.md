@@ -192,6 +192,8 @@ Bevindingen:
   Verwacht: de licentietekst opent (in Kladblok of je standaardteksteditor) en Verkenner opent `%LOCALAPPDATA%\Nexify Player\logs` met een logbestand van vandaag. De versie is 0.1.0.
 - [ ] **Beschadigd instellingenbestand.** Sluit de app. Open `%APPDATA%\Nexify Player\settings.json` in Kladblok, vervang de inhoud door `dit is geen json` en sla op. Start de app.
   Verwacht: de app start met standaardinstellingen en meldt *"Je instellingen konden niet worden gelezen en zijn teruggezet. Een kopie is bewaard."* Naast `settings.json` staat `settings.corrupt.json` met de kapotte inhoud.
+- [ ] **Beschadigde recentlijst.** Sluit de app. Vervang de inhoud van `%APPDATA%\Nexify Player\recent.json` door `dit is geen json` en start de app.
+  Verwacht: de lijst *Recent geopend* is leeg en de app meldt *"Je lijst met recente bestanden kon niet worden gelezen en is leeggemaakt. Een kopie is bewaard."* Naast `recent.json` staat `recent.corrupt.json` met de kapotte inhoud.
 
 Bevindingen:
 

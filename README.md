@@ -50,7 +50,7 @@ Schermafbeeldingen komen in een later deelproject in deze README. Tot die tijd m
 **Meldingen en fouten**
 - Meldingen verschijnen rechtsonder, verdwijnen na 6 seconden en er staan er maximaal 3 tegelijk in beeld.
 - Een bestand dat niet bestaat, niet toegankelijk is of niet kan worden afgespeeld, wordt met een melding overgeslagen. Na drie fouten op rij stopt het afspelen.
-- Een beschadigd instellingenbestand wordt bewaard als `settings.corrupt.json`; de app gaat verder met standaardinstellingen en meldt dat.
+- Een beschadigd of onleesbaar instellingenbestand wordt bewaard als `settings.corrupt.json`; de app gaat verder met standaardinstellingen en meldt dat. Een bestand dat even bezet is, wordt eerst een paar keer opnieuw gelezen en nooit zomaar overschreven. Voor de lijst met recente bestanden geldt hetzelfde (`recent.corrupt.json`).
 - Kan LibVLC niet worden geladen, dan blijft de app open met een uitleg en is afspelen uitgeschakeld.
 - Bij een onverwachte fout krijg je een venster met een knop *Logmap openen*.
 
