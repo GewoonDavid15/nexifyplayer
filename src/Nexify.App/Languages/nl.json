@@ -54,6 +54,7 @@
   "error.unsupported": "{0} kan niet worden afgespeeld: het formaat wordt niet ondersteund of het bestand is beschadigd.",
   "error.multipleFailed": "Meerdere bestanden konden niet worden afgespeeld. Afspelen is gestopt.",
   "error.settingsReset": "Je instellingen konden niet worden gelezen en zijn teruggezet. Een kopie is bewaard.",
+  "error.recentReset": "Je lijst met recente bestanden kon niet worden gelezen en is leeggemaakt. Een kopie is bewaard.",
   "error.vlcMissing": "Het afspeelonderdeel (LibVLC) kon niet worden geladen. Er ontbreken bestanden of ze zijn beschadigd. De app blijft open, maar afspelen is uitgeschakeld.",
   "error.unexpected": "Er is onverwacht iets misgegaan. De fout is vastgelegd in het logbestand.",
   "error.skippedUnsupported": "{0} bestanden overgeslagen: formaat niet ondersteund.",

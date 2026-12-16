@@ -54,6 +54,7 @@
   "error.unsupported": "{0} cannot be played: the format is not supported or the file is damaged.",
   "error.multipleFailed": "Several files could not be played. Playback has stopped.",
   "error.settingsReset": "Your settings could not be read and have been reset. A copy has been kept.",
+  "error.recentReset": "Your recent files list could not be read and has been cleared. A copy has been kept.",
   "error.vlcMissing": "The playback component (LibVLC) could not be loaded. Files may be missing or damaged. The app stays open, but playback is disabled.",
   "error.unexpected": "Something went wrong unexpectedly. The error has been written to the log file.",
   "error.skippedUnsupported": "{0} files skipped: format not supported.",

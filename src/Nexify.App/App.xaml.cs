@@ -78,6 +78,12 @@ public partial class App : Application
             services.Notifications.Show(services.Localization["error.settingsReset"], NotificationKind.Error);
         }
 
+        // Spec 5 / 4.4: the same for an unreadable recent files list (it starts empty).
+        if (services.Recent.LoadedFromCorruptFile)
+        {
+            services.Notifications.Show(services.Localization["error.recentReset"], NotificationKind.Error);
+        }
+
         services.StartEngine(onFailed: () => ShowErrorDialog("error.vlcMissingTitle", "error.vlcMissing", "error.reinstallHint"));
     }
 
