@@ -45,7 +45,7 @@
   "settings.openBehavior": "When opening files",
   "settings.openReplace": "Replace the queue",
   "settings.openAppend": "Add to the queue",
-  "settings.about": "About",
+  "settings.about": "About Nexify Player",
   "settings.version": "Version {0}",
   "settings.licenses": "Third-party licenses",
   "settings.openLogFolder": "Open log folder",
