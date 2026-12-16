@@ -1,12 +1,26 @@
 name: build
 
+# One run per commit: pushes to this repository's branches run the build; a pull request only runs it when it comes
+# from a fork (a branch in this repository is already built by its push run).
 on:
   push:
+    branches: [main, 'feature/**', 'fix/**']
   pull_request:
+
+# A newer push to the same branch cancels the run that is still busy with an older commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      RESULTS: ${{ github.workspace }}\TestResults
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -14,11 +28,18 @@ jobs:
           dotnet-version: 8.0.x
       - run: dotnet restore NexifyPlayer.sln
       - run: dotnet build NexifyPlayer.sln -c Release --no-restore
-      - run: dotnet test tests/Nexify.Core.Tests -c Release --no-build
-      - run: dotnet test tests/Nexify.Infrastructure.Tests -c Release --no-build
-      - run: dotnet test tests/Nexify.Presentation.Tests -c Release --no-build
+
+      # ---------------------------------------------------------------- unit tests
+      - name: Unit tests (Core)
+        run: dotnet test tests/Nexify.Core.Tests -c Release --no-build --logger "trx;LogFileName=core.trx" --results-directory "$env:RESULTS"
+      - name: Unit tests (Infrastructure)
+        run: dotnet test tests/Nexify.Infrastructure.Tests -c Release --no-build --logger "trx;LogFileName=infrastructure.trx" --results-directory "$env:RESULTS"
+      - name: Unit tests (Presentation)
+        run: dotnet test tests/Nexify.Presentation.Tests -c Release --no-build --logger "trx;LogFileName=presentation.trx" --results-directory "$env:RESULTS"
       - name: WPF theme resource tests
-        run: dotnet test tests/Nexify.App.UiTests -c Release --no-build --filter "FullyQualifiedName~ThemeResourcesTests"
+        run: dotnet test tests/Nexify.App.UiTests -c Release --no-build --filter "FullyQualifiedName~ThemeResourcesTests" --logger "trx;LogFileName=app-theme-resources.trx" --results-directory "$env:RESULTS"
+
+      # ---------------------------------------------------------------- test media
       - name: Install ffmpeg
         run: choco install ffmpeg -y --no-progress
       - name: Generate test media
@@ -34,6 +55,8 @@ jobs:
           pwsh tests/media/generate-showcase-media.ps1 -OutDir "$env:RUNNER_TEMP\showcase" -Ffmpeg 'C:\ProgramData\chocolatey\bin\ffmpeg.exe'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "NEXIFY_SHOWCASE_MEDIA=$env:RUNNER_TEMP\showcase" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      # ---------------------------------------------------------------- screenshots (build output)
       - name: Set display resolution (for shell screenshots)
         shell: pwsh
         continue-on-error: true
@@ -43,7 +66,7 @@ jobs:
       - name: Shell and player screenshots, title-bar checks
         env:
           NEXIFY_SCREENSHOT_DIR: ${{ runner.temp }}\screenshots
-        run: dotnet test tests/Nexify.App.UiTests -c Release --no-build --filter "FullyQualifiedName~ShellScreenshotTests" --logger "console;verbosity=detailed"
+        run: dotnet test tests/Nexify.App.UiTests -c Release --no-build --filter "FullyQualifiedName~ShellScreenshotTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=app-screenshots.trx" --results-directory "$env:RESULTS"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -51,12 +74,53 @@ jobs:
           name: screenshots
           path: ${{ runner.temp }}\screenshots
           if-no-files-found: warn
+
+      # ---------------------------------------------------------------- playback integration tests
       - name: Playback integration tests
-        run: dotnet test tests/Nexify.Playback.Tests -c Release --no-build --logger trx --logger "console;verbosity=normal" --blame
+        run: dotnet test tests/Nexify.Playback.Tests -c Release --no-build --logger "trx;LogFileName=playback.trx" --logger "console;verbosity=normal" --results-directory "$env:RESULTS" --blame
+
+      # ---------------------------------------------------------------- publish
+      - name: Publish win-x64
+        run: dotnet publish src/Nexify.App/Nexify.App.csproj -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:VlcWindowsX86Enabled=false -o out/x64
+      - name: Publish win-x86
+        run: dotnet publish src/Nexify.App/Nexify.App.csproj -c Release -r win-x86 --self-contained -p:PublishReadyToRun=true -p:VlcWindowsX64Enabled=false -o out/x86
+      - name: Check the publications
+        shell: pwsh
+        run: |
+          foreach ($arch in 'x64', 'x86') {
+            $other = if ($arch -eq 'x64') { 'x86' } else { 'x64' }
+            $dir = "out/$arch"
+            foreach ($required in 'NexifyPlayer.exe', 'Languages/en.json', 'Languages/nl.json', "libvlc/win-$arch/libvlc.dll") {
+              if (-not (Test-Path (Join-Path $dir $required))) { throw "$dir is missing $required" }
+            }
+            if (Test-Path (Join-Path $dir "libvlc/win-$other")) { throw "$dir contains the $other LibVLC" }
+            $size = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+            "{0}: {1:N1} MB" -f $dir, $size
+          }
+
+      # ---------------------------------------------------------------- UI smoke tests (published x64)
+      - name: UI smoke tests (published win-x64)
+        env:
+          NEXIFY_APP_EXE: ${{ github.workspace }}\out\x64\NexifyPlayer.exe
+        run: dotnet test tests/Nexify.App.UiTests -c Release --no-build --filter "FullyQualifiedName~SmokeTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=app-smoke.trx" --results-directory "$env:RESULTS" --blame-hang-timeout 5m
+
+      # ---------------------------------------------------------------- downloads
+      - name: Upload NexifyPlayer-win-x64
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexifyPlayer-win-x64
+          path: out/x64
+          if-no-files-found: error
+      - name: Upload NexifyPlayer-win-x86
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexifyPlayer-win-x86
+          path: out/x86
+          if-no-files-found: error
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: '**/TestResults/*.trx'
+          path: TestResults/**
           if-no-files-found: ignore
