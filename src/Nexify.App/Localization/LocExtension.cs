@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows.Data;
 using System.Windows.Markup;
 using Nexify.Core.Localization;
@@ -22,12 +23,23 @@ public sealed class LocProxy : INotifyPropertyChanged
 
     public static LocProxy Instance { get; } = new();
 
-    /// <summary>The service in use; null at design time or before startup, in which case keys are shown as-is.</summary>
+    /// <summary>The service in use; null at design time or before startup (see the indexer).</summary>
     public ILocalizationService? Service => _service;
+
+    /// <summary>True once a language service is set; safe to call when Nexify.Core cannot be loaded.</summary>
+    public bool HasService => _service is not null;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public string this[string key] => _service?[key] ?? key;
+    /// <summary>
+    /// The text for <paramref name="key"/>. Without a service (the language files are not loaded, e.g. a failed startup)
+    /// the built-in English/Dutch text is used, so the error window never shows raw keys.
+    /// </summary>
+    public string this[string key] => _service is null ? BuiltInTexts.Get(key) : Lookup(key);
+
+    // Separate and not inlined: only this method needs Nexify.Core, so the fallback above works without it.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private string Lookup(string key) => _service?[key] ?? BuiltInTexts.Get(key);
 
     /// <summary>Sets the service once at startup (later calls replace it, e.g. in tests).</summary>
     public static void Initialize(ILocalizationService service)
@@ -75,7 +87,7 @@ public class LocExtension : MarkupExtension
     {
         Source = LocProxy.Instance,
         Mode = BindingMode.OneWay,
-        FallbackValue = Key,
+        FallbackValue = BuiltInTexts.Get(Key),
     };
 }
 

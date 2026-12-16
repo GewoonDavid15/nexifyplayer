@@ -254,7 +254,26 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
             Assert.Equal(1, session.ExitCode);
         }
 
-        foreach (var exe in new[] { noVlcExe, brokenExe })
+        // Nexify.Presentation missing: OnStartup itself must still run, so the failure is logged, the error window shows
+        // real text (not keys) and the app exits with code 1 instead of keeping the error window as its main window.
+        var noPresentationExe = CopyAppWithout(relative => relative.Equals("Nexify.Presentation.dll", StringComparison.OrdinalIgnoreCase));
+        using (var session = AppSession.Start(output, theme: "dark", language: "en", width: 1280, height: 800, exe: noPresentationExe,
+                   expectedWindowId: "ErrorDialog"))
+        {
+            Thread.Sleep(500);
+            session.Shot(dir, "30-startup-failure-presentation-missing");
+            var title = session.Find("ErrorDialog.Title").Name;
+            Assert.False(title.StartsWith("error.", StringComparison.Ordinal), $"the error window shows a raw key: {title}");
+            session.Find("ErrorDialog.Close").AsButton().Invoke();
+            Assert.True(WaitUntil(() => session.HasExited, TimeSpan.FromSeconds(10)), "the app should exit after a failed startup");
+            Assert.Equal(1, session.ExitCode);
+            var logs = Directory.Exists(Path.Combine(session.DataDir, "logs"))
+                ? Directory.GetFiles(Path.Combine(session.DataDir, "logs"), "*.log")
+                : [];
+            Assert.Contains(logs, log => ReadShared(log).Contains("Startup failed", StringComparison.Ordinal));
+        }
+
+        foreach (var exe in new[] { noVlcExe, brokenExe, noPresentationExe })
         {
             try { Directory.Delete(Path.GetDirectoryName(exe)!, recursive: true); }
             catch (IOException) { }
@@ -296,6 +315,14 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
     private static Point Center(Rectangle r) => new(r.Left + r.Width / 2, r.Top + r.Height / 2);
 
     private static IntPtr MakeLParam(int x, int y) => new((y << 16) | (x & 0xFFFF));
+
+    /// <summary>Reads a file that another process may still have open for writing (the log).</summary>
+    private static string ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
 
     private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
     {
