@@ -192,9 +192,9 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Space, arrows, M, N and P (no modifiers). Handled in the preview (tunnelling) phase so they also work while a
-    /// button or list has focus (Space would otherwise click the focused button, arrows would move the list selection).
-    /// Not while a text field has focus (spec 3.6), inside an open menu or drop-down, or on a form control that needs
-    /// these keys itself (radio buttons, sliders and combo boxes on the settings page).
+    /// button has focus (Space would otherwise click the focused button). Not while a text field has focus (spec 3.6),
+    /// inside an open menu or drop-down, on a form control that needs these keys itself (radio buttons, sliders and
+    /// combo boxes on the settings page), and the arrows not on a list, where they move the selection.
     /// </summary>
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -225,23 +225,27 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    /// <summary>False while <paramref name="focused"/> needs <paramref name="key"/> itself.</summary>
+    /// <summary>False while <paramref name="focused"/> needs <paramref name="key"/> itself (see <see cref="ShortcutPolicy"/>).</summary>
     internal static bool ShortcutsAllowed(DependencyObject? focused, Key key)
     {
-        switch (focused)
+        var kind = key switch
         {
-            case TextBoxBase or PasswordBox: // includes the text box of an editable ComboBox
-            case ComboBox { IsEditable: true }:
-            case ComboBox { IsDropDownOpen: true }:
-            case ComboBoxItem or MenuItem:
-                return false;
-            // Form controls keep their own arrow/space behaviour (keyboard users change settings with them).
-            case RadioButton or Slider or ComboBox:
-                return key is not (Key.Space or Key.Left or Key.Right or Key.Up or Key.Down);
-        }
-
-        return true;
+            Key.Space => ShortcutKey.Space,
+            Key.Left or Key.Right or Key.Up or Key.Down => ShortcutKey.Arrow,
+            _ => ShortcutKey.Letter,
+        };
+        return ShortcutPolicy.IsAllowed(Classify(focused), kind);
     }
+
+    private static FocusedControl Classify(DependencyObject? focused) => focused switch
+    {
+        TextBoxBase or PasswordBox => FocusedControl.TextInput, // includes the text box of an editable ComboBox
+        ComboBox { IsEditable: true } => FocusedControl.TextInput,
+        ComboBox { IsDropDownOpen: true } or ComboBoxItem or MenuItem => FocusedControl.Menu,
+        RadioButton or Slider or ComboBox => FocusedControl.FormControl,
+        ListBox or ListBoxItem => FocusedControl.List, // includes ListView and its items
+        _ => FocusedControl.Other,
+    };
 
     // ------------------------------------------------------------------ drag and drop
 
