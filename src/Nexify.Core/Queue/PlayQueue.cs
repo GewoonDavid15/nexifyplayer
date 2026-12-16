@@ -64,7 +64,7 @@ public sealed class PlayQueue
     {
         ArgumentNullException.ThrowIfNull(item);
         _items.Add(item);
-        _order.Add(_items.Count - 1);
+        AppendToOrder(_items.Count - 1);
         Raise();
     }
 
@@ -75,7 +75,7 @@ public sealed class PlayQueue
         foreach (var item in items)
         {
             _items.Add(item);
-            _order.Add(_items.Count - 1);
+            AppendToOrder(_items.Count - 1);
             added = true;
         }
         if (added) Raise();
@@ -148,7 +148,9 @@ public sealed class PlayQueue
     public MediaItem? MoveTo(int index)
     {
         if (index < 0 || index >= _items.Count) return null;
-        _pos = _order.IndexOf(index);
+        // With shuffle the picked item starts a fresh shuffled order, so nothing is skipped.
+        if (_shuffle) RebuildOrder(index);
+        else _pos = _order.IndexOf(index);
         Raise();
         return Current;
     }
@@ -209,6 +211,19 @@ public sealed class PlayQueue
         {
             _pos = current;
         }
+    }
+
+    /// <summary>Adds a new item index to the play order: at the end without shuffle,
+    /// at a random position after the current one with shuffle.</summary>
+    private void AppendToOrder(int itemIndex)
+    {
+        if (!_shuffle)
+        {
+            _order.Add(itemIndex);
+            return;
+        }
+        var at = _random.Next(_pos + 1, _order.Count + 1);
+        _order.Insert(at, itemIndex);
     }
 
     private void Reshuffle(int avoidFirst)

@@ -346,4 +346,64 @@ public class PlayQueueTests
         q.Next();
         Assert.True(q.IsLastInOrder);
     }
+    [Fact]
+    public void MoveTo_WithShuffle_PickedItemFirst_AndEveryItemPlaysOnce()
+    {
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var q = Filled(10, seed);
+            q.Shuffle = true;
+            // pick an item that sits late in the current shuffled order
+            var order = new List<int> { q.CurrentIndex };
+            while (q.Next() is not null) order.Add(q.CurrentIndex);
+            var picked = order[^2];
+            q.MoveTo(picked);
+            Assert.Equal(picked, q.CurrentIndex);
+            Assert.False(q.HasPrevious);
+            var played = new List<int> { q.CurrentIndex };
+            while (q.Next() is not null) played.Add(q.CurrentIndex);
+            Assert.Equal(10, played.Count);
+            Assert.Equal(10, played.Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void AddRange_WithShuffle_NewItemsPlayAfterCurrent_AtRandomPositions()
+    {
+        var notAllAtEnd = false;
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var q = Filled(6, seed);
+            q.Shuffle = true;
+            q.Next();
+            q.Next();
+            var start = q.Current!;
+            var added = Enumerable.Range(0, 4).Select(i => Item($"new{i}")).ToList();
+            var addedIds = added.Select(a => a.Id).ToHashSet();
+            q.AddRange(added);
+            Assert.Same(start, q.Current);
+            var rest = new List<MediaItem>();
+            while (q.Next() is { } n) rest.Add(n);
+            var restIds = rest.Select(r => r.Id).ToList();
+            Assert.Equal(3 + 4, restIds.Distinct().Count()); // 3 originals left + 4 new
+            Assert.Equal(7, restIds.Count);
+            Assert.True(addedIds.IsSubsetOf(restIds));
+            if (!restIds.TakeLast(4).All(addedIds.Contains)) notAllAtEnd = true;
+        }
+        Assert.True(notAllAtEnd);
+    }
+
+    [Fact]
+    public void Add_WithShuffle_NewItemPlaysAfterCurrent()
+    {
+        var q = Filled(5);
+        q.Shuffle = true;
+        q.Next();
+        var a = Item("new");
+        q.Add(a);
+        var rest = new List<MediaItem>();
+        while (q.Next() is { } n) rest.Add(n);
+        Assert.Contains(a, rest);
+        Assert.Equal(4, rest.Count);
+    }
 }

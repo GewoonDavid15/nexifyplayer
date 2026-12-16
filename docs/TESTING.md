@@ -150,7 +150,7 @@ Bevindingen:
 - [ ] **Volgende en vorige.** Laat een nummer langer dan 3 seconden spelen en klik *Vorige*; klik meteen nog eens *Vorige*.
   Verwacht: de eerste keer begint het nummer opnieuw, de tweede keer ga je naar het vorige nummer.
 - [ ] **Shuffle en herhalen.** Zet shuffle aan en probeer *Herhalen: uit*, *alles* en *één*.
-  Verwacht: shuffle speelt in willekeurige volgorde zonder dubbele nummers en de lijst zelf verandert niet; *alles* begint na het laatste nummer opnieuw, *één* herhaalt het huidige nummer; *uit* stopt na het laatste nummer.
+  Verwacht: shuffle speelt in willekeurige volgorde zonder dubbele nummers en de lijst zelf verandert niet; *alles* begint na het laatste nummer opnieuw, *één* herhaalt het huidige nummer; *uit* stopt na het laatste nummer. Klik met shuffle aan een nummer in de wachtrij aan en laat de rest uitspelen: elk nummer komt precies één keer langs, ook de nummers die in de oude volgorde vóór het gekozen nummer stonden.
 - [ ] **Opdrachtregel.** Start `NexifyPlayer.exe "<pad naar een bestand>"` vanuit een opdrachtprompt.
   Verwacht: het bestand begint te spelen zodra de speler geladen is.
 - [ ] **Geen automatisch verder.** Sluit de app tijdens het afspelen en start opnieuw.
