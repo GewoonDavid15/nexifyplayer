@@ -195,6 +195,18 @@ public class PlayerViewModelTests
     }
 
     [Fact]
+    public void EngineLoadFailure_WithoutItem_ShowsNoToast()
+    {
+        // LibVLC failing to load at startup is explained by the error window (App); a toast would repeat it.
+        _engine.IsReady = false;
+        _engine.RaiseFailed(PlaybackErrorReason.EngineUnavailable); // no current item: the load itself failed
+
+        Assert.Empty(_notifications.Shown);
+        Assert.False(_vm.IsReady);
+        Assert.False(_vm.IsPlaying);
+    }
+
+    [Fact]
     public async Task ThreeConsecutiveFailures_StopsWithMultipleFailedMessage()
     {
         var d = Audio("d");

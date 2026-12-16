@@ -54,7 +54,7 @@
   "error.unsupported": "{0} kan niet worden afgespeeld: het formaat wordt niet ondersteund of het bestand is beschadigd.",
   "error.multipleFailed": "Meerdere bestanden konden niet worden afgespeeld. Afspelen is gestopt.",
   "error.settingsReset": "Je instellingen konden niet worden gelezen en zijn teruggezet. Een kopie is bewaard.",
-  "error.vlcMissing": "Het afspeelonderdeel (LibVLC) kon niet worden geladen. Er ontbreken of beschadigde bestanden. Installeer Nexify Player opnieuw. De app blijft open, maar afspelen is uitgeschakeld.",
+  "error.vlcMissing": "Het afspeelonderdeel (LibVLC) kon niet worden geladen. Er ontbreken bestanden of ze zijn beschadigd. De app blijft open, maar afspelen is uitgeschakeld.",
   "error.unexpected": "Er is onverwacht iets misgegaan. De fout is vastgelegd in het logbestand.",
   "error.skippedUnsupported": "{0} bestanden overgeslagen: formaat niet ondersteund.",
   "error.inaccessibleFolders": "{0} mappen overgeslagen: geen toegang.",

@@ -418,11 +418,17 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         if (error.Reason == PlaybackErrorReason.EngineUnavailable)
         {
+            IsReady = _engine.IsReady;
+            if (error.Item is null)
+            {
+                // LibVLC itself failed to load (spec 4.1): the app explains that in the error window; no toast on top.
+                return;
+            }
+
             // No point in trying the next item: every one would fail the same way.
             _state = PlaybackState.Error;
             IsPlaying = false;
-            IsReady = _engine.IsReady;
-            _notifications.Show(_loc.Format("error.vlcMissing", error.Item is { } i ? MediaText.FileName(i.Path) : string.Empty), NotificationKind.Error);
+            _notifications.Show(_loc["error.vlcMissing"], NotificationKind.Error);
             return;
         }
 
