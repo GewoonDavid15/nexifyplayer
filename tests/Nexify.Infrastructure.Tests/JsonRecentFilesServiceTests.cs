@@ -17,9 +17,9 @@ public class JsonRecentFilesServiceTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private JsonRecentFilesService Create()
+    private JsonRecentFilesService Create(Func<string, string>? readFile = null)
     {
-        var s = new JsonRecentFilesService(_paths, new LoggerConfiguration().CreateLogger(), _time);
+        var s = new JsonRecentFilesService(_paths, new LoggerConfiguration().CreateLogger(), _time, readFile);
         s.Load();
         return s;
     }
@@ -105,6 +105,43 @@ public class JsonRecentFilesServiceTests : IDisposable
         Assert.Empty(s.GetVisible());
         Assert.Equal("[[ nope", File.ReadAllText(Path.Combine(_dir.Path, "recent.corrupt.json")));
         Assert.False(File.Exists(_paths.RecentFile));
+        Assert.True(s.LoadedFromCorruptFile);
+    }
+
+    [Fact]
+    public void Load_Valid_NotFlaggedCorrupt()
+    {
+        var s = Create();
+        s.Add(Item(Touch("a.mp3")));
+        Assert.False(Create().LoadedFromCorruptFile);
+    }
+
+    [Fact]
+    public void Load_TransientReadError_Retries()
+    {
+        var s = Create();
+        var a = Touch("a.mp3");
+        s.Add(Item(a));
+        var calls = 0;
+        var again = Create(p => ++calls < 3 ? throw new IOException("in use") : File.ReadAllText(p));
+        Assert.Equal(3, calls);
+        Assert.False(again.LoadedFromCorruptFile);
+        Assert.Equal(a, again.GetVisible().Single().Path);
+    }
+
+    [Fact]
+    public void Load_PersistentReadError_KeepsCopy_AndNeverOverwrites()
+    {
+        var first = Create();
+        var a = Touch("a.mp3");
+        first.Add(Item(a));
+        var original = File.ReadAllText(_paths.RecentFile);
+
+        var s = Create(_ => throw new IOException("in use"));
+        Assert.True(s.LoadedFromCorruptFile);
+        Assert.Empty(s.GetVisible());
+        s.Add(Item(Touch("b.mp3")));
+        Assert.Equal(original, File.ReadAllText(Path.Combine(_dir.Path, "recent.corrupt.json")));
     }
 
     [Fact]

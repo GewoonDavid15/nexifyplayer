@@ -181,6 +181,7 @@ public sealed class FakeRecentFiles : IRecentFilesService
 
     public List<MediaItem> Added { get; } = [];
     public int ClearCalls { get; private set; }
+    public bool LoadedFromCorruptFile => false;
     public List<string> Removed { get; } = [];
 
     public void Load()

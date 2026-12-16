@@ -16,43 +16,52 @@ public sealed class JsonRecentFilesService : IRecentFilesService
     private readonly ILogger _log;
     private readonly TimeProvider _time;
     private readonly object _gate = new();
+    private readonly StoredJsonFile _file;
     private List<RecentFile> _items = [];
 
-    public JsonRecentFilesService(AppPaths paths, ILogger log, TimeProvider? time = null)
+    /// <param name="readFile">Reads the recent file; tests inject one to simulate read errors.</param>
+    public JsonRecentFilesService(AppPaths paths, ILogger log, TimeProvider? time = null, Func<string, string>? readFile = null)
     {
         _paths = paths;
         _log = log;
+        _file = new StoredJsonFile(paths.RecentFile, log, readFile);
         _time = time ?? TimeProvider.System;
     }
 
     public event EventHandler? Changed;
 
+    /// <summary>True when the last <see cref="Load"/> found a corrupt or unreadable file (a copy is kept).</summary>
+    public bool LoadedFromCorruptFile { get; private set; }
+
     public void Load()
     {
-        var path = _paths.RecentFile;
         var loaded = new List<RecentFile>();
+        LoadedFromCorruptFile = false;
 
-        if (File.Exists(path))
+        try
         {
-            try
+            if (_file.Read() is { } json)
             {
-                var store = JsonSerializer.Deserialize<Store>(File.ReadAllText(path), JsonSettingsService.JsonOptions);
+                var store = JsonSerializer.Deserialize<Store>(json, JsonSettingsService.JsonOptions);
                 if (store is null) throw new JsonException("recent file contained null");
                 loaded = (store.Items ?? [])
                     .Where(i => i is not null && !string.IsNullOrEmpty(i.Path))
                     .Take(MaxItems)
                     .ToList();
             }
-            catch (JsonException ex)
-            {
-                _log.Warning(ex, "Recent files list is corrupt, starting empty");
-                try { CorruptFile.Quarantine(path); }
-                catch (Exception ioEx) { _log.Error(ioEx, "Could not preserve corrupt recent file"); }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _log.Error(ex, "Could not read recent files list, starting empty");
-            }
+        }
+        catch (JsonException ex)
+        {
+            _log.Warning(ex, "Recent files list is corrupt, starting empty");
+            _file.Preserve();
+            LoadedFromCorruptFile = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Treated like a corrupt file: never write an empty list over a file we could not read.
+            _log.Error(ex, "Could not read recent files list, starting empty");
+            _file.Preserve();
+            LoadedFromCorruptFile = true;
         }
 
         lock (_gate) _items = loaded;
@@ -103,6 +112,7 @@ public sealed class JsonRecentFilesService : IRecentFilesService
 
     private void Save()
     {
+        if (!_file.CanWrite()) return;
         try
         {
             var json = JsonSerializer.Serialize(new Store(1, _items), JsonSettingsService.JsonOptions);

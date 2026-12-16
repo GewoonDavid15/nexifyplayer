@@ -21,13 +21,16 @@ public sealed class JsonSettingsService : ISettingsService, IDisposable
     private readonly ILogger _log;
     private readonly object _gate = new();
     private readonly ITimer _timer;
+    private readonly StoredJsonFile _file;
     private AppSettings _current = new();
     private bool _pending;
 
-    public JsonSettingsService(AppPaths paths, ILogger log, TimeProvider? time = null)
+    /// <param name="readFile">Reads the settings file; tests inject one to simulate read errors.</param>
+    public JsonSettingsService(AppPaths paths, ILogger log, TimeProvider? time = null, Func<string, string>? readFile = null)
     {
         _paths = paths;
         _log = log;
+        _file = new StoredJsonFile(paths.SettingsFile, log, readFile);
         _timer = (time ?? TimeProvider.System).CreateTimer(OnTimer, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
@@ -39,33 +42,30 @@ public sealed class JsonSettingsService : ISettingsService, IDisposable
 
     public void Load()
     {
-        var path = _paths.SettingsFile;
         LoadedFromCorruptFile = false;
         AppSettings loaded = new();
 
-        if (File.Exists(path))
+        try
         {
-            try
+            if (_file.Read() is { } json)
             {
-                var parsed = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), JsonOptions);
+                var parsed = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                 if (parsed is null) throw new JsonException("settings file contained null");
                 loaded = parsed.Normalized();
             }
-            catch (JsonException ex)
-            {
-                _log.Warning(ex, "Settings file is corrupt, resetting to defaults");
-                try { CorruptFile.Quarantine(path); }
-                catch (Exception ioEx) { _log.Error(ioEx, "Could not preserve corrupt settings file"); }
-                LoadedFromCorruptFile = true;
-            }
-            catch (IOException ex)
-            {
-                _log.Error(ex, "Could not read settings file, using defaults");
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                _log.Error(ex, "No access to settings file, using defaults");
-            }
+        }
+        catch (JsonException ex)
+        {
+            _log.Warning(ex, "Settings file is corrupt, resetting to defaults");
+            _file.Preserve();
+            LoadedFromCorruptFile = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Treated like a corrupt file: never write defaults over a file we could not read.
+            _log.Error(ex, "Could not read settings file, resetting to defaults");
+            _file.Preserve();
+            LoadedFromCorruptFile = true;
         }
 
         lock (_gate)
@@ -125,6 +125,7 @@ public sealed class JsonSettingsService : ISettingsService, IDisposable
 
     private void Save(AppSettings settings)
     {
+        if (!_file.CanWrite()) return;
         try
         {
             AtomicFileWriter.WriteAllText(_paths.SettingsFile, JsonSerializer.Serialize(settings, JsonOptions));

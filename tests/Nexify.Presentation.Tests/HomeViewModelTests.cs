@@ -228,6 +228,7 @@ public sealed class HomeViewModelTests : IDisposable
     {
         public List<RecentFile> Items { get; } = [];
         public ManualResetEventSlim Release { get; } = new();
+        public bool LoadedFromCorruptFile => false;
         public void Load() { }
         public IReadOnlyList<RecentFile> GetVisible()
         {

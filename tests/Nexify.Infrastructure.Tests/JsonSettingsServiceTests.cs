@@ -17,8 +17,8 @@ public class JsonSettingsServiceTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private JsonSettingsService Create(TimeProvider? time = null)
-        => new(_paths, new LoggerConfiguration().CreateLogger(), time);
+    private JsonSettingsService Create(TimeProvider? time = null, Func<string, string>? readFile = null)
+        => new(_paths, new LoggerConfiguration().CreateLogger(), time, readFile);
 
     [Fact]
     public void Load_MissingFile_GivesDefaults()
@@ -231,5 +231,61 @@ public class JsonSettingsServiceTests : IDisposable
         var b = Create();
         b.Load();
         Assert.Equal(s.Current.Volume, b.Current.Volume);
+    }
+
+    [Fact]
+    public void Load_TransientReadError_RetriesAndLoads()
+    {
+        File.WriteAllText(_paths.SettingsFile, """{"volume":33}""");
+        var calls = 0;
+        var s = Create(readFile: p =>
+        {
+            if (++calls < 3) throw new IOException("in use");
+            return File.ReadAllText(p);
+        });
+        s.Load();
+        Assert.Equal(3, calls);
+        Assert.False(s.LoadedFromCorruptFile);
+        Assert.Equal(33, s.Current.Volume);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Load_PersistentReadError_KeepsCopy_AndReportsReset(bool unauthorized)
+    {
+        File.WriteAllText(_paths.SettingsFile, """{"volume":33}""");
+        var s = Create(readFile: _ => throw (unauthorized ? new UnauthorizedAccessException("no") : new IOException("in use")));
+        s.Load();
+        Assert.True(s.LoadedFromCorruptFile);
+        Assert.Equal(new AppSettings(), s.Current);
+        Assert.Equal("""{"volume":33}""", File.ReadAllText(Path.Combine(_dir.Path, "settings.corrupt.json")));
+
+        s.Update(c => c with { Language = "nl" }); // what AppServices.Create does right after loading
+        Assert.Equal("""{"volume":33}""", File.ReadAllText(Path.Combine(_dir.Path, "settings.corrupt.json")));
+    }
+
+    [Fact]
+    public void Load_LockedFile_IsNeverOverwritten()
+    {
+        const string original = """{"volume":33}""";
+        File.WriteAllText(_paths.SettingsFile, original);
+        var s = Create();
+        using (new FileStream(_paths.SettingsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            s.Load();
+            Assert.True(s.LoadedFromCorruptFile);
+            s.Update(c => c with { Language = "nl" });
+        }
+
+        // The user's file survives, either untouched or as the kept copy.
+        var copy = Path.Combine(_dir.Path, "settings.corrupt.json");
+        var kept = File.Exists(copy) ? File.ReadAllText(copy) : File.ReadAllText(_paths.SettingsFile);
+        Assert.Equal(original, kept);
+
+        // Once the file is free again, the next save first keeps a copy and then writes.
+        s.Update(c => c with { Volume = 7 });
+        Assert.Equal(original, File.ReadAllText(copy));
+        Assert.Contains("\"volume\": 7", File.ReadAllText(_paths.SettingsFile));
     }
 }
