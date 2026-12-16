@@ -158,7 +158,7 @@
                    TextTrimming="CharacterEllipsis" Text="{loc:T home.subtitle}" />
 
         <!-- ============================================================ drop zone -->
-        <Grid Grid.Row="2" MinHeight="196" AutomationProperties.AutomationId="Home.DropZone">
+        <Grid Grid.Row="2" MinHeight="196">
             <Border Style="{StaticResource DropZone}" />
             <Rectangle Style="{StaticResource DropOutline}" RadiusX="16" RadiusY="16" SnapsToDevicePixels="True" />
 

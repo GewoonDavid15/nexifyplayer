@@ -177,7 +177,8 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
         session.Hover("Home.RecentItem", TimeSpan.FromMilliseconds(500));
         session.Shot(dir, "17-dark-home-recent-hover", parkPointer: false);
 
-        session.DropFiles([media], session.Find("Home.DropZone"), dir, "18-dark-home-dragging");
+        // Panels have no UIA peer, so the drop target is the hint text in the middle of the drop zone.
+        session.DropFiles([media], session.Find("Home.DropHint"), dir, "18-dark-home-dragging");
         session.WaitForPlayback("City Lights"); // the dropped folder, sorted naturally
         session.Shot(dir, "19-dark-home-after-drop");
 
@@ -353,13 +354,15 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
     {
         private readonly ITestOutputHelper _output;
         private readonly Application _app;
+        private readonly Process _process;
         private readonly UIA3Automation _automation;
         private readonly string _dataDir;
 
-        private AppSession(ITestOutputHelper output, Application app, UIA3Automation automation, Window window, string dataDir)
+        private AppSession(ITestOutputHelper output, Application app, Process process, UIA3Automation automation, Window window, string dataDir)
         {
             _output = output;
             _app = app;
+            _process = process;
             _automation = automation;
             Window = window;
             _dataDir = dataDir;
@@ -369,9 +372,16 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
 
         public string DataDir => _dataDir;
 
-        public bool HasExited => _app.HasExited;
+        public bool HasExited => _process.HasExited;
 
-        public int ExitCode => _app.ExitCode;
+        public int ExitCode
+        {
+            get
+            {
+                _process.WaitForExit();
+                return _process.ExitCode;
+            }
+        }
 
         /// <summary>A window of the app process (e.g. the error dialog), or null. UIA lists an owned window under its owner.</summary>
         public Window? TopLevel(string automationId)
@@ -454,7 +464,9 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
 
             psi.Environment["NEXIFY_DATA_DIR"] = dataDir;
 
-            var app = Application.Launch(psi);
+            // Our own Process object: FlaUI's Launch wraps a process it did not start, so ExitCode would throw.
+            var process = Process.Start(psi) ?? throw new InvalidOperationException("could not start " + exe);
+            var app = Application.Attach(process);
             var automation = new UIA3Automation();
             try
             {
@@ -463,7 +475,7 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
                 Assert.Equal(expectedWindowId, window.AutomationId);
                 window.SetForeground();
                 Thread.Sleep(1500); // first render, fonts, theme
-                return new AppSession(output, app, automation, window, dataDir);
+                return new AppSession(output, app, process, automation, window, dataDir);
             }
             catch
             {
@@ -604,6 +616,7 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
             {
                 _automation.Dispose();
                 _app.Dispose();
+                _process.Dispose();
                 var settings = Path.Combine(_dataDir, "settings.json");
                 if (File.Exists(settings)) _output.WriteLine("settings.json after exit:\n" + File.ReadAllText(settings));
                 DumpLogs(_output, _dataDir);
