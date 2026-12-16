@@ -25,6 +25,7 @@
   "player.mute": "Mute",
   "player.unmute": "Unmute",
   "player.volume": "Volume",
+  "player.seek": "Playback position",
   "player.queue": "Queue",
   "player.loading": "Loading player...",
   "player.nothingPlaying": "Nothing is playing",

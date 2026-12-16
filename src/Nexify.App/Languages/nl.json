@@ -25,6 +25,7 @@
   "player.mute": "Dempen",
   "player.unmute": "Dempen opheffen",
   "player.volume": "Volume",
+  "player.seek": "Afspeelpositie",
   "player.queue": "Wachtrij",
   "player.loading": "Speler laden...",
   "player.nothingPlaying": "Er wordt niets afgespeeld",

@@ -186,7 +186,8 @@
                                        Position="{Binding PositionSeconds}"
                                        SeekCommand="{Binding SeekToCommand}"
                                        IsEnabled="{Binding DurationSeconds, Converter={StaticResource IsPositive}}"
-                                       AutomationProperties.AutomationId="Transport.Seek" />
+                                       AutomationProperties.AutomationId="Transport.Seek"
+                                       AutomationProperties.Name="{loc:T player.seek}" />
                     <TextBlock Grid.Column="2" Style="{StaticResource TimeText}" Margin="10,0,0,0"
                                Text="{Binding DurationText}" AutomationProperties.AutomationId="Transport.Duration" />
                 </Grid>
