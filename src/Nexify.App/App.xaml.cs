@@ -244,13 +244,13 @@ public partial class App : Application
 
     private static void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
-        Log.Fatal(e.ExceptionObject as Exception, "Unhandled exception (terminating: {Terminating})", e.IsTerminating);
-        Log.CloseAndFlush();
+        TryLog(() => Log.Fatal(e.ExceptionObject as Exception, "Unhandled exception (terminating: {Terminating})", e.IsTerminating));
+        TryLog(CloseLog);
     }
 
     private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        Log.Error(e.Exception, "Unobserved task exception");
+        TryLog(() => Log.Error(e.Exception, "Unobserved task exception"));
         e.SetObserved();
     }
 
