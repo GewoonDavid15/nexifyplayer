@@ -47,6 +47,8 @@ Invoke-Ffmpeg 'tone.ogg'      ($audioIn + @('-c:a', 'libvorbis'))
 Invoke-Ffmpeg 'tone-aac.m4a'  ($audioIn + @('-c:a', 'aac', '-b:a', '128k'))
 Invoke-Ffmpeg 'tone-alac.m4a' ($audioIn + @('-c:a', 'alac'))
 Invoke-Ffmpeg 'tone.wma'      ($audioIn + @('-c:a', 'wmav2', '-b:a', '128k'))
+# A long tone for the smoke test, so the position is still advancing however slow the runner is.
+Invoke-Ffmpeg 'tone-long.mp3' (@('-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100:duration=60', '-c:a', 'libmp3lame', '-b:a', '64k'))
 
 # Video (with an audio track, like real clips)
 Invoke-Ffmpeg 'clip.mp4'  ($avIn + @('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac'))

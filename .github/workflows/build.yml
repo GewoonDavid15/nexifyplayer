@@ -1,16 +1,16 @@
 name: build
 
-# One run per commit: pushes to this repository's branches run the build; a pull request only runs it when it comes
-# from a fork (a branch in this repository is already built by its push run).
+# One run per commit: every push to a branch of this repository runs the build; a pull request only runs it when it
+# comes from a fork (a branch in this repository is already built by its push run).
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**']
   pull_request:
 
-# A newer push to the same branch cancels the run that is still busy with an older commit.
+# A newer push to the same ref cancels the run still busy with an older commit (never on main, so every main commit
+# keeps its status and artifacts). Push runs (refs/heads/...) and PR runs (refs/pull/N/merge) never share a group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:

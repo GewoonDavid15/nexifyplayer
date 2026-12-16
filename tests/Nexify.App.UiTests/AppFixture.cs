@@ -216,11 +216,12 @@ internal sealed class AppSession : IDisposable
         var app = Application.Launch(psi);
         // FlaUI wraps a Process it did not start, whose ExitCode throws; our own object with its handle opened now
         // (before the app can exit) can still read the exit code later.
-        var process = Process.GetProcessById(app.ProcessId);
-        _ = process.Handle;
+        Process? process = null;
         var automation = new UIA3Automation();
         try
         {
+            process = Process.GetProcessById(app.ProcessId);
+            _ = process.Handle;
             var window = app.GetMainWindow(automation, startTimeout ?? DefaultStartTimeout)
                 ?? throw new InvalidOperationException("main window did not appear");
             var timeToWindow = launched.Elapsed;
@@ -234,8 +235,10 @@ internal sealed class AppSession : IDisposable
         {
             DumpLogs(output, dataDir);
             automation.Dispose();
-            app.Kill();
+            if (!app.HasExited) app.Kill();
             app.Dispose();
+            process?.Dispose();
+            DeleteDirectory(dataDir);
             throw;
         }
     }
@@ -373,6 +376,18 @@ internal sealed class AppSession : IDisposable
             var settings = Path.Combine(_dataDir, "settings.json");
             if (File.Exists(settings)) _output.WriteLine("settings.json after exit:\n" + File.ReadAllText(settings));
             DumpLogs(_output, _dataDir);
+            DeleteDirectory(_dataDir);
+        }
+    }
+
+    /// <summary>Best effort: the app may still hold the log file for a moment after exiting.</summary>
+    internal static void DeleteDirectory(string dir)
+    {
+        for (var attempt = 0; attempt < 5 && Directory.Exists(dir); attempt++)
+        {
+            try { Directory.Delete(dir, recursive: true); return; }
+            catch (IOException) { Thread.Sleep(200); }
+            catch (UnauthorizedAccessException) { Thread.Sleep(200); }
         }
     }
 
