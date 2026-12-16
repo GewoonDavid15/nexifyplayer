@@ -237,7 +237,8 @@ Locatie: `%APPDATA%\Nexify Player\` (roamend, gebruikersgegevens) en `%LOCALAPPD
   - bij volume- en vensterwijzigingen gegroepeerd met een vertraging van 500 ms;
   - en altijd bij afsluiten.
 - **Beschadigd of onleesbaar JSON-bestand:**
-  - het bestand wordt hernoemd naar `*.corrupt.json` (een bestaande kopie wordt overschreven);
+  - een leesfout (bijvoorbeeld een bestand dat even door een virusscanner of synchronisatieprogramma is geopend) wordt eerst een paar keer kort na elkaar opnieuw geprobeerd;
+  - het bestand wordt hernoemd naar `*.corrupt.json` (een bestaande kopie wordt overschreven); lukt dat nog niet, dan wordt het origineel niet overschreven tot de kopie alsnog gemaakt kan worden;
   - de app gaat verder met standaardwaarden;
   - de gebruiker krijgt de melding *"Je instellingen konden niet worden gelezen en zijn teruggezet. Een kopie is bewaard."*
 - **Onbekende velden** worden genegeerd en **ontbrekende velden** krijgen standaardwaarden (voorwaarts compatibel voor updates).

@@ -524,7 +524,7 @@ docs/BUILD.md, docs/TESTING.md, README.md, THIRD-PARTY-NOTICES.md
   - **Gedrag:**
     - **Vorige:** als de positie groter is dan 3 s, `Seek(0)`; anders `queue.Previous()`. Geeft die `null`, dan ook `Seek(0)`.
     - **`EndReached`:** speelt `NextForEndReached()` af. Is die `null`, dan stopt hij, waarbij `Current` blijft staan.
-    - **`PlaybackFailed`:** toont een melding met de vertaalde tekst per reden (`error.fileNotFound`, `error.accessDenied`, `error.unsupported`, `error.vlcMissing` met de bestandsnaam) en speelt daarna het volgende item. Er telt een teller van opeenvolgende fouten mee; bij 3 fouten stopt hij met `error.multipleFailed`. `Playing` zet de teller terug op 0.
+    - **`PlaybackFailed`:** toont een melding met de vertaalde tekst per reden (`error.fileNotFound`, `error.accessDenied`, `error.unsupported`, `error.vlcMissing`; een laadfout van LibVLC zelf, zonder item, geeft geen melding omdat het foutvenster dat al uitlegt) en speelt daarna het volgende item. Er telt een teller van opeenvolgende fouten mee; bij 3 fouten stopt hij met `error.multipleFailed`. `Playing` zet de teller terug op 0.
     - **Recent geopend:** bij `Playing` van een nieuw item wordt `recent.Add(item)` aangeroepen.
     - **Instellingen:** volume, dempen, shuffle en herhalen worden via `UpdateDebounced` opgeslagen. Bij het opstarten komen ze uit de instellingen.
     - **Verwijderen van het huidige item:** speelt het nieuwe `Current` af als het afspelen bezig was, en stopt bij een lege wachtrij.
@@ -616,7 +616,7 @@ docs/BUILD.md, docs/TESTING.md, README.md, THIRD-PARTY-NOTICES.md
 **Files:**
 - Modify: `.github/workflows/build.yml`
 - Create: `tests/Nexify.App.UiTests/SmokeTests.cs`, `AppFixture.cs`
-- Modify: XAML. `AutomationProperties.AutomationId` op: `Nav.Home`, `Nav.NowPlaying`, `Nav.Settings`, `Settings.ThemeLight`, `Settings.Language`, `Player.Position`, `Player.PlayPause` en `MainWindow`.
+- Modify: XAML. `AutomationProperties.AutomationId` op: `Nav.Home`, `Nav.NowPlaying`, `Nav.Settings`, `Settings.Theme.Light`, `Settings.Language`, `Transport.Position` (de positietekst), `Transport.PlayPause` en `MainWindow`. De id's zijn gepunt per onderdeel (`Settings.Theme.Dark/Light/System`, `Transport.*`), zoals ze in de XAML staan.
 
 **Interfaces:**
 - Consumes: de gepubliceerde `NexifyPlayer.exe` in het pad uit de omgevingsvariabele `NEXIFY_APP_EXE`, en `NEXIFY_TEST_MEDIA`.
@@ -633,7 +633,7 @@ docs/BUILD.md, docs/TESTING.md, README.md, THIRD-PARTY-NOTICES.md
   - `Starts_MainWindowVisibleWithin15s`;
   - `Settings_ThemeLight_PersistsToSettingsJson` (wacht tot `settings.json` `"theme": "light"` bevat, maximaal 5 s);
   - `Settings_LanguageEnglish_ChangesNavLabel` (de naam van `Nav.Settings` wordt `"Settings"`);
-  - `StartWithFile_PositionAdvances` (start met `tone.mp3`; de waarde van `Player.Position` is binnen 5 s groter dan 0). Dit is een audiobestand, zodat de test geen GPU nodig heeft.
+  - `StartWithFile_PositionAdvances` (start met `tone.mp3`; de tekst van `Transport.Position` is binnen 5 s iets anders dan `0:00`). Dit is een audiobestand, zodat de test geen GPU nodig heeft.
 
 - [ ] **Step 1:** Schrijf de UI-tests en voeg de AutomationId's toe. Run lokaal `dotnet build`. Verwacht: 0 fouten.
 - [ ] **Step 2:** Breid de workflow uit. Commit, push en volg de run met `gh run watch`. Verwacht: alle stappen groen.
