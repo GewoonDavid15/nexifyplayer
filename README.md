@@ -71,7 +71,7 @@ De speltoetsen (Spatie, pijltjes, M, N, P) werken niet terwijl een tekstveld de 
 
 ## Downloaden
 
-Elke push naar `main`, `feature/**` of `fix/**` wordt op GitHub Actions gebouwd en getest (workflow `build`, op een Windows-runner). Zo haal je de build op:
+Elke push naar een branch van de repository wordt op GitHub Actions gebouwd en getest (workflow `build`, op een Windows-runner). Zo haal je de build op:
 
 1. Open de repository op GitHub en ga naar het tabblad **Actions** (je moet zijn ingelogd).
 2. Kies de workflow **build** en open de bovenste geslaagde run van de branch die je wilt testen.

@@ -50,7 +50,7 @@ pwsh tests/media/generate-showcase-media.ps1 -OutDir "$env:TEMP\nexify-showcase"
 $env:NEXIFY_SHOWCASE_MEDIA = "$env:TEMP\nexify-showcase"
 ```
 
-`generate-test-media.ps1` maakt bestanden van 3 seconden in MP3, WAV, FLAC, OGG, M4A (AAC en ALAC), WMA, MP4, MKV, AVI, MOV, WebM, WMV en MPEG. `generate-showcase-media.ps1` maakt langere bestanden met titel en artiest voor de schermafbeeldingen.
+`generate-test-media.ps1` maakt bestanden van 3 seconden in MP3, WAV, FLAC, OGG, M4A (AAC en ALAC), WMA, MP4, MKV, AVI, MOV, WebM, WMV en MPEG, plus een toon van 60 seconden (`tone-long.mp3`) voor de smoketest. `generate-showcase-media.ps1` maakt langere bestanden met titel en artiest voor de schermafbeeldingen.
 
 ### Afspeel-integratietests
 

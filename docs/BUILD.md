@@ -102,7 +102,7 @@ De app starten, publiceren voor gebruik en de Windows-tests (afspelen, UI) kan a
 
 ## CI (GitHub Actions)
 
-De workflow `build` draait op `windows-latest` bij elke push naar `main`, `feature/**` en `fix/**`, en bij pull requests vanuit een fork. Een nieuwere push naar dezelfde branch annuleert een run die nog bezig is. De stappen:
+De workflow `build` draait op `windows-latest` bij elke push naar een branch van de repository, en bij pull requests vanuit een fork. Een nieuwere push naar dezelfde branch annuleert een run die nog bezig is, behalve op `main`: daar houdt elke commit zijn eigen run en artefacten. De stappen:
 
 1. `dotnet restore` en `dotnet build -c Release`.
 2. Unittests van Core, Infrastructure en Presentation, plus de WPF-thematests (`ThemeResourcesTests`).
