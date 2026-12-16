@@ -582,14 +582,22 @@ public sealed class VlcPlaybackEngine : IPlaybackEngine
         if (!IsLatest(gen) || _state == state) return;
         _log.Debug("State {From} -> {To} (generation {Generation}, position {Position})", _state, state, gen, Position);
         _state = state;
-        Raise(() => StateChanged?.Invoke(this, state));
+        // Re-check when the event is actually delivered: a newer OpenAsync may have started in between,
+        // and listeners read Current at that time, so a stale Playing must never reach the next item.
+        Raise(() =>
+        {
+            if (IsLatest(gen)) StateChanged?.Invoke(this, state);
+        });
     }
 
     private void Fail(long gen, MediaItem item, PlaybackErrorReason reason, string? detail)
     {
         if (!IsLatest(gen)) return;
         SetState(gen, PlaybackState.Error);
-        Raise(() => PlaybackFailed?.Invoke(this, new PlaybackError(item, reason, detail)));
+        Raise(() =>
+        {
+            if (IsLatest(gen)) PlaybackFailed?.Invoke(this, new PlaybackError(item, reason, detail));
+        });
     }
 
     private void FailFromVlc(long gen, string detail)
