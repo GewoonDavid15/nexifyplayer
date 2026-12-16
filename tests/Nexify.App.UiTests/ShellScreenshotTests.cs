@@ -464,9 +464,11 @@ public sealed class ShellScreenshotTests(ITestOutputHelper output)
 
             psi.Environment["NEXIFY_DATA_DIR"] = dataDir;
 
-            // Our own Process object: FlaUI's Launch wraps a process it did not start, so ExitCode would throw.
-            var process = Process.Start(psi) ?? throw new InvalidOperationException("could not start " + exe);
-            var app = Application.Attach(process);
+            var app = Application.Launch(psi);
+            // FlaUI wraps a Process it did not start, whose ExitCode throws; our own object with its handle opened now
+            // (before the app can exit) can still read the exit code later.
+            var process = Process.GetProcessById(app.ProcessId);
+            _ = process.Handle;
             var automation = new UIA3Automation();
             try
             {
