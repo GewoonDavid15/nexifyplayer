@@ -121,17 +121,23 @@ public sealed class DeferredDispatcher : IUiDispatcher
 {
     private readonly Queue<Action> _pending = new();
     public bool Deferring { get; set; }
+    public int PendingCount { get { lock (_pending) return _pending.Count; } }
 
     public void Post(Action action)
     {
-        if (Deferring) _pending.Enqueue(action);
+        if (Deferring) { lock (_pending) _pending.Enqueue(action); }
         else action();
     }
 
     public void Flush()
     {
         Deferring = false;
-        while (_pending.TryDequeue(out var a)) a();
+        while (true)
+        {
+            Action? a;
+            lock (_pending) if (!_pending.TryDequeue(out a)) break;
+            a();
+        }
     }
 }
 

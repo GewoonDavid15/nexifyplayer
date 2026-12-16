@@ -11,13 +11,21 @@ public sealed partial class HomeViewModel : ObservableObject
     private readonly IRecentFilesService _recent;
     private readonly IFileDialogService _dialogs;
     private readonly IUiDispatcher _dispatcher;
+    private readonly Func<Func<IReadOnlyList<RecentFile>>, Task<IReadOnlyList<RecentFile>>> _runInBackground;
+    private int _refreshSeq;
 
-    public HomeViewModel(IRecentFilesService recent, MediaOpener opener, IFileDialogService dialogs, IUiDispatcher dispatcher)
+    /// <param name="runInBackground">
+    /// Runs the existence check of the recent files (File.Exists can block for seconds on an offline
+    /// network share). Defaults to <see cref="Task.Run{TResult}(Func{TResult})"/>; tests pass an inline runner.
+    /// </param>
+    public HomeViewModel(IRecentFilesService recent, MediaOpener opener, IFileDialogService dialogs, IUiDispatcher dispatcher,
+        Func<Func<IReadOnlyList<RecentFile>>, Task<IReadOnlyList<RecentFile>>>? runInBackground = null)
     {
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
         Opener = opener ?? throw new ArgumentNullException(nameof(opener));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
+        _runInBackground = runInBackground ?? (work => Task.Run(work));
 
         OpenFilesCommand = new AsyncRelayCommand(OpenFilesAsync);
         OpenFolderCommand = new AsyncRelayCommand(OpenFolderAsync);
@@ -59,11 +67,33 @@ public sealed partial class HomeViewModel : ObservableObject
     private Task PlayRecentAsync(RecentFile? file)
         => file is null ? Task.CompletedTask : Opener.OpenPathsAsync([file.Path]);
 
+    /// <summary>
+    /// Starts an existence check off the UI thread and applies the result through the dispatcher.
+    /// A sequence number makes sure a slow, older check never overwrites the result of a newer one.
+    /// </summary>
     private void Refresh()
     {
-        var visible = _recent.GetVisible();
-        Recent.Clear();
-        foreach (var file in visible) Recent.Add(file);
-        HasRecent = Recent.Count > 0;
+        var seq = Interlocked.Increment(ref _refreshSeq);
+        _ = RefreshAsync(seq);
+    }
+
+    private async Task RefreshAsync(int seq)
+    {
+        IReadOnlyList<RecentFile> visible;
+        try
+        {
+            visible = await _runInBackground(_recent.GetVisible).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return; // keep the list that is shown; the next change triggers a new check
+        }
+        _dispatcher.Post(() =>
+        {
+            if (seq != Volatile.Read(ref _refreshSeq)) return;
+            Recent.Clear();
+            foreach (var file in visible) Recent.Add(file);
+            HasRecent = Recent.Count > 0;
+        });
     }
 }
